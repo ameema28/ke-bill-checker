@@ -12,6 +12,7 @@ Until you write them, the script and tests/test_images.py fail with NotImplement
 from __future__ import annotations
 
 import argparse
+import random
 import sys
 from pathlib import Path
 
@@ -33,7 +34,7 @@ ROW_HEIGHT = 32                     # height of every table row (header included
 CELL_PAD = 6                        # gap between a cell border and its text
 GOLDEN_PATH = REPO_ROOT / "eval" / "golden_set_v1.json"
 WATERMARK = "SYNTHETIC TEST BILL - NOT ISSUED BY K-ELECTRIC"
-KE_HEADER = "K-Electric — Residential Bill (synthetic test layout)"
+KE_HEADER = "K-Electric - Residential Bill (synthetic test layout)"
 PLACEHOLDER = "XXXXXXXX"
 
 # Pillow's built-in scalable font (Pillow >= 10.1). Nothing to download.
@@ -124,8 +125,26 @@ def load_cases(path, split) -> list[dict]:
 # ====================================================================
 
 def format_raw(x) -> str:
-    """Units and rates: print exactly as stored in the JSON (no rounding). None -> ""."""
+    """Header values (dates, loads, codes): print as stored in the JSON. None -> ""."""
     return "" if x is None else str(x)
+
+
+def format_units(x) -> str:
+    """Units and readings: drop ".0" when whole, never round. 105.0 -> "105", 105.84 -> "105.84"."""
+    if x is None:
+        return ""
+    if isinstance(x, float) and x.is_integer():
+        return str(int(x))
+    return str(x)
+
+
+def format_rate(x) -> str:
+    """Rates: at least 2 decimals, never round. 33.1 -> "33.10", 0.5194 -> "0.5194", 350 -> "350.00"."""
+    if x is None:
+        return ""
+    text = str(x)                        # shortest exact form, e.g. "2.0581"
+    whole, _, decimals = text.partition(".")
+    return f"{whole}.{decimals.ljust(2, '0')}"  # pad to 2 decimals; longer ones stay as they are
 
 
 def new_page() -> tuple[Image.Image, ImageDraw.ImageDraw]:
@@ -139,18 +158,6 @@ def draw_label_value(draw, x, y, width, label, value, font=FONT) -> int:
     vw = draw.textlength(value, font=font)
     draw.text((x + width - vw, y), value, font=font, fill=BLACK)
     return y + ROW_HEIGHT
-
-
-def draw_em_dash_text(draw, xy, text, font, fill=BLACK) -> None:
-    """Draw text containing one em dash. The default font lacks that glyph, so draw it as a line."""
-    x, y = xy
-    left, right = text.split("—", 1)
-    draw.text((x, y), left, font=font, fill=fill)
-    x += draw.textlength(left, font=font)
-    dash_w = font.size * 0.9
-    mid_y = y + font.size * 0.62
-    draw.line([(x + 2, mid_y), (x + dash_w, mid_y)], fill=fill, width=2)
-    draw.text((x + dash_w + 2, y), right, font=font, fill=fill)
 
 
 def draw_watermark(img: Image.Image) -> Image.Image:
@@ -181,7 +188,7 @@ def draw_usage_chart(draw, top, history) -> int:
         if units is not None:
             h = bar_area_h * units / max_units
             draw.rectangle([x0, base_y - h, x0 + bar_w, base_y], fill=(90, 90, 90))
-            label = format_raw(units)
+            label = format_units(units)
             lw = draw.textlength(label, font=FONT_SMALL)
             draw.text((x0 + (bar_w - lw) / 2, base_y - h - 22), label, font=FONT_SMALL, fill=BLACK)
         mw = draw.textlength(month["month"], font=FONT_SMALL)
@@ -198,7 +205,7 @@ def render_ke_bill(bill: dict) -> Image.Image:
     """KE-like layout. `bill` is the raw JSON dict (already validated by load_cases)."""
     img, d = new_page()
     y = 36
-    draw_em_dash_text(d, (MARGIN, y), KE_HEADER, FONT_TITLE)
+    d.text((MARGIN, y), KE_HEADER, font=FONT_TITLE, fill=BLACK)
     y += 54
 
     # --- header box: placeholders on the left, non-personal fields on the right
@@ -224,9 +231,9 @@ def render_ke_bill(bill: dict) -> Image.Image:
     # --- Electricity You Have Used
     d.text((MARGIN, y), "Electricity You Have Used", font=FONT_H2, fill=BLACK)
     y += 34
-    meter_rows = [[r["register_name"], format_raw(r.get("previous_reading")),
-                   format_raw(r.get("current_reading")), format_raw(r.get("units_kwh")),
-                   format_raw(r.get("mdi_kw"))] for r in bill.get("meter_rows", [])]
+    meter_rows = [[r["register_name"], format_units(r.get("previous_reading")),
+                   format_units(r.get("current_reading")), format_units(r.get("units_kwh")),
+                   format_units(r.get("mdi_kw"))] for r in bill.get("meter_rows", [])]
     y = draw_table(d, (MARGIN, y),
                    ["Register", "Previous Reading", "Current Reading", "Units (kWh)", "MDI (kW)"],
                    meter_rows, [300, 220, 220, 220, 180])
@@ -250,7 +257,7 @@ def render_ke_bill(bill: dict) -> Image.Image:
     widths = [520, 180, 180, 260]
 
     def table_rows(rows):
-        return [[r["label"], format_raw(r.get("units")), format_raw(r.get("rate")),
+        return [[r["label"], format_units(r.get("units")), format_rate(r.get("rate")),
                  format_amount(r.get("amount"))] for r in rows]
 
     y = draw_table(d, (MARGIN, y), cols, table_rows(bill.get("charge_rows", [])), widths)
@@ -290,12 +297,28 @@ def render_ke_bill(bill: dict) -> Image.Image:
     return img
 
 
-def render_other_bill() -> Image.Image:
-    """A generic electricity bill from a made-up company (fixed made-up numbers)."""
+def render_other_bill(case_id: str) -> Image.Image:
+    """A generic electricity bill from a made-up company.
+
+    random.Random(case_id) gives the same numbers every run for the same case,
+    but different numbers for dev-14 and ho-14.
+    """
+    rng = random.Random(case_id)
+    region = rng.choice(["NORTH", "SOUTH", "EAST", "WEST", "CENTRAL"])
+    units = rng.randint(120, 290)
+    previous = rng.randint(10000, 40000)
+    cost = round(units * rng.choice([22.44, 28.91, 33.10]), 2)
+    charges = [("Cost of Electricity", cost),
+               ("Fuel Price Adjustment", round(units * rng.uniform(1.0, 2.5), 2)),
+               ("Meter Rent", 25.00),
+               ("Electricity Duty", round(cost * 0.015, 2)),
+               ("General Sales Tax", round(cost * 0.17, 2)),
+               ("TV Fee", 35.00)]
+
     img, d = new_page()
     # dark band header: a different look from the KE layout
     d.rectangle([0, 0, WIDTH, 130], fill=(40, 40, 40))
-    d.text((MARGIN, 30), "SAMPLE POWER DISTRIBUTION CO.", font=FONT_TITLE, fill="white")
+    d.text((MARGIN, 30), f"SAMPLE POWER DISTRIBUTION CO. - {region} REGION", font=FONT_TITLE, fill="white")
     d.text((MARGIN, 76), "Electricity Bill - Domestic", font=FONT_H2, fill=LIGHT)
 
     y = 170
@@ -313,14 +336,11 @@ def render_other_bill() -> Image.Image:
     d.text((MARGIN, y), "Meter Reading", font=FONT_H2, fill=BLACK)
     y += 34
     y = draw_table(d, (MARGIN, y), ["Present", "Previous", "Multiplier", "Units Consumed"],
-                   [["18452", "18272", "1", "180"]], [285, 285, 285, 285])
+                   [[str(previous + units), str(previous), "1", str(units)]], [285, 285, 285, 285])
     y += 30
 
     d.text((MARGIN, y), "Charges", font=FONT_H2, fill=BLACK)
     y += 34
-    charges = [("Cost of Electricity", 4512.60), ("Fuel Price Adjustment", 312.40),
-               ("Meter Rent", 25.00), ("Electricity Duty", 72.75),
-               ("General Sales Tax", 891.30), ("TV Fee", 35.00)]
     y = draw_table(d, (MARGIN, y), ["Item", "Amount (Rs)"],
                    [[name, format_amount(amount)] for name, amount in charges], [800, 340])
     y += 20
@@ -331,14 +351,30 @@ def render_other_bill() -> Image.Image:
     return img
 
 
-def render_receipt() -> Image.Image:
-    """A small shop receipt, drawn as a narrow strip in the middle of the page."""
+def render_receipt(case_id: str) -> Image.Image:
+    """A small shop receipt, drawn as a narrow strip in the middle of the page.
+
+    random.Random(case_id) picks the shop name, items and prices: the same every
+    run for the same case, different for dev-13 and ho-13.
+    """
+    rng = random.Random(case_id)
+    shop = rng.choice(["SAMPLE GENERAL STORE", "SAMPLE MINI MART",
+                       "SAMPLE CORNER SHOP", "SAMPLE DAILY GROCERY"])
+    pool = [("Milk 1L", 250, 320), ("Bread", 180, 260), ("Eggs (12)", 380, 480),
+            ("Tea 200g", 550, 750), ("Sugar 1kg", 150, 200), ("Rice 1kg", 300, 420),
+            ("Cooking Oil 1L", 550, 700), ("Biscuits", 60, 150), ("Soap", 120, 220),
+            ("Lentils 500g", 200, 300)]
+    items = [(name, float(rng.randint(lo, hi)))
+             for name, lo, hi in rng.sample(pool, rng.randint(4, 6))]
+    total = sum(price for _, price in items)
+    cash = float((int(total) // 500 + 1) * 500)  # next round 500 note amount above the total
+
     img, d = new_page()
     x0, x1, y = 380, 860, 220
     w = x1 - x0 - 40
     d.rectangle([x0, y, x1, y + 760], outline=GREY, width=2)
     y += 30
-    for text in ["SAMPLE GENERAL STORE", "Shop 00, " + PLACEHOLDER, "Tel: " + PLACEHOLDER]:
+    for text in [shop, "Shop 00, " + PLACEHOLDER, "Tel: " + PLACEHOLDER]:
         tw = d.textlength(text, font=FONT)
         d.text(((x0 + x1 - tw) / 2, y), text, font=FONT, fill=BLACK)
         y += 30
@@ -346,16 +382,13 @@ def render_receipt() -> Image.Image:
     y = draw_label_value(d, x0 + 20, y, w, "Date: 2026-09-12", "Cashier: XXXX", FONT_SMALL)
     d.line([(x0 + 20, y), (x1 - 20, y)], fill=BLACK)
     y += 14
-    items = [("Milk 1L x2", 580.00), ("Bread", 220.00), ("Eggs (12)", 420.00),
-             ("Tea 200g", 650.00), ("Sugar 1kg", 175.00)]
     for name, price in items:
         y = draw_label_value(d, x0 + 20, y, w, name, format_amount(price))
     d.line([(x0 + 20, y), (x1 - 20, y)], fill=BLACK)
     y += 14
-    total = sum(price for _, price in items)
     y = draw_label_value(d, x0 + 20, y, w, "TOTAL", format_amount(total), FONT_H2)
-    y = draw_label_value(d, x0 + 20, y + 6, w, "Cash", format_amount(3000.00))
-    y = draw_label_value(d, x0 + 20, y, w, "Change", format_amount(3000.00 - total))
+    y = draw_label_value(d, x0 + 20, y + 6, w, "Cash", format_amount(cash))
+    y = draw_label_value(d, x0 + 20, y, w, "Change", format_amount(cash - total))
     y += 30
     tw = d.textlength("Thank you! Please visit again.", font=FONT_SMALL)
     d.text(((x0 + x1 - tw) / 2, y), "Thank you! Please visit again.", font=FONT_SMALL, fill=BLACK)
@@ -368,9 +401,9 @@ def render_case(case: dict, out_dir) -> Path:
     if doc_type == "ke_bill":
         img = render_ke_bill(case["bill"])
     elif doc_type == "other_bill":
-        img = render_other_bill()
+        img = render_other_bill(case["id"])
     elif doc_type == "not_a_bill":
-        img = render_receipt()
+        img = render_receipt(case["id"])
     else:
         raise ValueError(f"{case['id']}: unknown document type {doc_type!r}")
     img = draw_watermark(img)
