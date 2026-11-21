@@ -1,0 +1,11 @@
+# Virtual environment (each person makes their own)
+.venv/
+# Real secrets live here; never commit
+.env
+# Python bytecode cache
+__pycache__/
+# Generated images (rebuild with tools/make_bill_images.py)
+eval/images/
+# Real customer bills must never enter git
+real_bills/
+*.log
