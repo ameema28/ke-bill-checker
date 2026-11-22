@@ -82,8 +82,15 @@ def draw_table(draw, top_left, columns, rows, col_widths):
     for i, row in enumerate(all_rows):
         y = y0 + ROW_HEIGHT * i
         x = x0
-        for cell, width in zip(row, col_widths):
-            draw.text((x + 4, y + 6), str(cell), font=FONT, fill="black")  # small padding inside the cell
+        for col, (cell, width) in enumerate(zip(row, col_widths)):
+            draw.rectangle([x, y, x + width, y + ROW_HEIGHT], outline="black", width=1)  # cell border
+            text = str(cell)
+            if col == 0:
+                text_x = x + CELL_PAD  # first column = labels: left-aligned
+            else:
+                # other columns are numbers: right-aligned, same gap from the right border
+                text_x = x + width - CELL_PAD - draw.textlength(text, font=FONT)
+            draw.text((text_x, y + CELL_PAD), text, font=FONT, fill="black")
             x += width
     return y0 + ROW_HEIGHT * len(all_rows)
 

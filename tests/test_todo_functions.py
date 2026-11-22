@@ -57,6 +57,25 @@ def test_draw_table_draws_inside_its_box_only():
     assert right.getextrema() == ((255, 255),) * 3
 
 
+def test_draw_table_draws_black_cell_borders():
+    img, d = _blank()
+    y = draw_table(d, (50, 100), ["A", "B"], [["1", "2"]], [100, 200])
+    # corners of the table and the line between the two columns / the two rows
+    assert img.getpixel((50, 100)) == (0, 0, 0)         # top-left corner
+    assert img.getpixel((350, y)) == (0, 0, 0)          # bottom-right corner
+    assert img.getpixel((150, 100 + ROW_HEIGHT // 2)) == (0, 0, 0)  # column divider
+    assert img.getpixel((100, 100 + ROW_HEIGHT)) == (0, 0, 0)       # row divider
+
+
+def test_draw_table_right_aligns_numeric_columns():
+    img, d = _blank()
+    draw_table(d, (50, 100), ["Label", "Num"], [["x", "1"]], [100, 200])
+    # inside the data row of the 2nd column (x 151..349), ink should hug the right side
+    cell = img.crop((152, 100 + ROW_HEIGHT + 2, 349, 100 + 2 * ROW_HEIGHT - 2))
+    bbox = cell.convert("L").point(lambda v: 255 if v < 128 else 0).getbbox()
+    assert bbox is not None and bbox[0] > (349 - 152) // 2  # text starts in the right half
+
+
 # ---------------------------------------------------------------- load_cases
 @pytest.mark.parametrize("split, count", [("dev", 15), ("heldout", 15), ("all", 30)])
 def test_load_cases_filters_by_split(split, count):
