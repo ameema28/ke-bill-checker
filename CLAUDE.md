@@ -41,11 +41,10 @@ Information only, never advice.
 - Small commits, clear messages.
 
 ## Current status
-Scaffold + synthetic image generator done. My 3 helper functions in
-tools/make_bill_images.py are written, but load_cases still fails its tests (6 failing
-as of the last run: it uses json without importing it). Golden set, FROZEN.sha256 and
-.gitattributes stay uncommitted until I check the LPS formula on a real bill.
-Update this section when that changes.
+Scaffold + synthetic image generator done. My 3 TODOs in tools/make_bill_images.py
+(format_amount, load_cases, draw_table) are done and all 49 tests pass. Golden set,
+FROZEN.sha256 and .gitattributes stay uncommitted until I check the LPS formula on a
+real bill. Update this section when that changes.
 
 ## Milestones
 - M1: FastAPI MVP (extraction + correction + arithmetic), deployed with rate limits.

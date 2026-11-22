@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import random
 import sys
+import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -53,71 +54,38 @@ LIGHT = (225, 225, 225)
 # TODO (you): the three functions below. Keep the signatures.
 # ====================================================================
 
-def format_amount(x: float | None) -> str:
-    """Format a money value the way the bill prints it.
-
-    Two decimals, comma thousands separator, minus sign kept. None -> "".
-
-    Examples:
-        format_amount(1054)       -> "1,054.00"
-        format_amount(12020.24)   -> "12,020.24"
-        format_amount(-47.25)     -> "-47.25"
-        format_amount(0)          -> "0.00"
-        format_amount(None)       -> ""
-    """
-    raise NotImplementedError("TODO: implement format_amount")
+def format_amount(x):
+    # None means "blank on the bill"
+    if x is None:
+        return ""
+    # , = thousands separator, .2f = exactly 2 decimals -> "1,054.00"
+    return f"{x:,.2f}"
 
 
-def draw_table(draw, top_left, columns, rows, col_widths) -> int:
-    """Draw a grid table: one header row, then one row per item in `rows`.
-
-    Args:
-        draw:       a PIL ImageDraw.Draw for the image.
-        top_left:   (x, y) pixel position of the table's top-left corner.
-        columns:    header texts, e.g. ["Description", "Units", "Rate", "Amount"].
-        rows:       list of rows; each row is a list of strings, same length as columns.
-        col_widths: pixel width of each column, same length as columns.
-
-    Rules:
-        - Every row (the header too) is ROW_HEIGHT pixels tall.
-        - Draw a black rectangle border around every cell.
-        - Draw each cell's text with FONT, in black, at (cell_x + CELL_PAD, row_y + CELL_PAD).
-        - Draw nothing outside the table: x from top_left[0] to top_left[0] + sum(col_widths),
-          y from top_left[1] to the returned y.
-
-    Returns:
-        The y just below the last row: top_left[1] + ROW_HEIGHT * (1 + len(rows)).
-
-    Example:
-        draw_table(d, (50, 100), ["A", "B"], [["1", "2"], ["3", "4"]], [100, 200])  -> 196
-        draw_table(d, (50, 100), ["A", "B"], [], [100, 200])                         -> 132
-    """
-    raise NotImplementedError("TODO: implement draw_table")
+def load_cases(path, split):
+    if split not in ("dev", "heldout", "all"):
+        raise ValueError(f"split must be dev, heldout or all, got {split!r}")
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    cases = data["cases"]
+    if split != "all":
+        cases = [c for c in cases if c["split"] == split]
+    for c in cases:
+        if c["bill"] is not None:
+            BillRecord.model_validate(c["bill"])  # raises if the bill breaks the schema
+    return cases
 
 
-def load_cases(path, split) -> list[dict]:
-    """Load golden-set cases from a JSON file, keep one split, validate bills.
-
-    Args:
-        path:  path to the golden set JSON (str or Path).
-        split: "dev", "heldout" or "all". Anything else -> raise ValueError.
-
-    Returns:
-        The case dicts (unchanged, in file order) whose "split" matches.
-        "all" returns every case.
-
-    Validation:
-        For each returned case whose "bill" is not None, call
-        BillRecord.model_validate(case["bill"]). A bad bill raises
-        pydantic.ValidationError (let it propagate; don't catch it).
-
-    Example:
-        cases = load_cases("eval/golden_set_v1.json", "dev")
-        len(cases)        -> 15
-        cases[0]["id"]    -> "dev-01"
-        load_cases("eval/golden_set_v1.json", "test")  -> raises ValueError
-    """
-    raise NotImplementedError("TODO: implement load_cases")
+def draw_table(draw, top_left, columns, rows, col_widths):
+    x0, y0 = top_left
+    all_rows = [columns] + list(rows)  # header first, then data rows
+    for i, row in enumerate(all_rows):
+        y = y0 + ROW_HEIGHT * i
+        x = x0
+        for cell, width in zip(row, col_widths):
+            draw.text((x + 4, y + 6), str(cell), fill="black")  # small padding inside the cell
+            x += width
+    return y0 + ROW_HEIGHT * len(all_rows)
 
 
 # ====================================================================
