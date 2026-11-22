@@ -11,7 +11,7 @@ Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 N
 1. Residential A1-R, non-ToU, unprotected (one "Energy" meter row) -> IN SCOPE
 2. Residential A1-R, non-ToU, protected (rate line label contains "(Protected)") -> IN SCOPE
 3. ToU meter (rows "Energy - Off Peak" / "Energy - Peak") -> polite refusal: "Time-of-use bills aren't supported yet"
-4. No. of Month(s) > 1 -> ❓ "multi-month bills not supported yet"
+4. No. of Month(s) > 1 -> polite refusal: "Multi-month bills aren't supported yet"
 
 ## EXTRACT (front page)
 Header / customer box (non-personal only):
@@ -61,7 +61,7 @@ Only current reading_date is shown. Previous reading date only from last month's
 | R2 | fixed charge Rs/kW matches SRO slab | sanctioned load, fixed row | ❓ "rate not verified" |
 | P1 | protected status vs last 6 months (user-confirmed) | history, label | stretch; definition from official source first |
 | M1 | bill_charge_mode == "NORM" else ⚠️ "not a normal reading" | mode | ❓ |
-| M2 | no_of_months == 1 else ❓ not supported | months | ❓ |
+| M2 | no_of_months == 1, else polite refusal (multi-month not supported) | months | ❓ |
 | B1 | billing period days (>30 ⚠️ + pro-rata view) | reading_date + previous reading date | stretch; ❓ without previous date |
 
 A = arithmetic (always checked). R = rate correctness (only with official source).
