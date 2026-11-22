@@ -83,7 +83,7 @@ def draw_table(draw, top_left, columns, rows, col_widths):
         y = y0 + ROW_HEIGHT * i
         x = x0
         for cell, width in zip(row, col_widths):
-            draw.text((x + 4, y + 6), str(cell), fill="black")  # small padding inside the cell
+            draw.text((x + 4, y + 6), str(cell), font=FONT, fill="black")  # small padding inside the cell
             x += width
     return y0 + ROW_HEIGHT * len(all_rows)
 
