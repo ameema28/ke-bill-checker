@@ -9,7 +9,9 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartParser
 
+from app.core.config import Settings
 from app.core.limits import UPLOAD_PATH, UploadSizeLimitMiddleware
 from app.main import create_app
 from app.services import upload
@@ -219,8 +221,8 @@ def test_log_has_no_file_bytes_or_file_name(client, caplog, monkeypatch):
     assert "file_type=jpeg" in caplog.text
 
 
-def test_3_mb_upload_stays_in_memory(client, monkeypatch):
-    monkeypatch.setattr(upload, "detect_file_type", fake_detect_file_type)
+def watch_for_disk_use(monkeypatch):
+    """Return a list that records, at each read, whether the upload was on disk."""
     rolled_to_disk = []
     real_read = UploadFile.read
 
@@ -230,8 +232,31 @@ def test_3_mb_upload_stays_in_memory(client, monkeypatch):
         return await real_read(self, size)
 
     monkeypatch.setattr(UploadFile, "read", read_and_note_where_the_file_is)
+    return rolled_to_disk
+
+
+def test_3_mb_upload_stays_in_memory(client, monkeypatch):
+    monkeypatch.setattr(upload, "detect_file_type", fake_detect_file_type)
+    rolled_to_disk = watch_for_disk_use(monkeypatch)
 
     response = upload_file(client, b"x" * (3 * 1024 * 1024))
+
+    assert response.status_code == 200
+    assert rolled_to_disk == [False]
+
+
+def test_in_memory_limit_follows_the_upload_limit(monkeypatch):
+    # create_app changes a process-wide Starlette value. Registering it with
+    # monkeypatch first means pytest puts the old value back after this test.
+    monkeypatch.setattr(
+        MultiPartParser, "spool_max_size", MultiPartParser.spool_max_size
+    )
+    rolled_to_disk = watch_for_disk_use(monkeypatch)
+    settings = Settings(MAX_UPLOAD_BYTES=8 * 1024 * 1024)
+    client = TestClient(create_app(settings))
+    seven_mb_photo = JPEG_BYTES + b"x" * (7 * 1024 * 1024)
+
+    response = upload_file(client, seven_mb_photo)
 
     assert response.status_code == 200
     assert rolled_to_disk == [False]

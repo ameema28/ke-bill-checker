@@ -9,15 +9,8 @@ from starlette.formparsers import MultiPartParser
 from app.api import bills, health, pages
 from app.core.config import Settings
 from app.core.errors import register_error_handlers
-from app.core.limits import UploadSizeLimitMiddleware
+from app.core.limits import MULTIPART_OVERHEAD_BYTES, UploadSizeLimitMiddleware
 from app.core.logging import RequestLogMiddleware, configure_logging
-
-# By default Starlette reads the whole body before our endpoint runs, and moves
-# any file part over 1 MB into a temporary file on disk. We promise that bills
-# are never written to disk, so the limit is raised above the largest upload we
-# accept (5 MB). This is a class attribute, so it applies to the whole process.
-# It relies on a Starlette internal; pinned in requirements.txt, re-check on upgrade.
-MultiPartParser.spool_max_size = 6 * 1024 * 1024
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -25,6 +18,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings = Settings()
 
     configure_logging(settings.LOG_LEVEL)
+
+    # By default Starlette reads the whole body before our endpoint runs, and
+    # moves any file part over 1 MB into a temporary file on disk. We promise
+    # that bills are never written to disk, so the in-memory limit is set to the
+    # biggest request the size gate lets through. Both come from the same
+    # setting, so they cannot disagree.
+    # This is a class attribute: it applies to the whole process, and the app
+    # created last decides the value.
+    # It relies on a Starlette internal; pinned in requirements.txt, re-check on upgrade.
+    MultiPartParser.spool_max_size = (
+        settings.MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
+    )
 
     app = FastAPI(title="KE Bill Checker (unofficial)", version=settings.APP_VERSION)
     # Stored on the app so that routes can read the same settings.
