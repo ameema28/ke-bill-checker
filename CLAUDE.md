@@ -56,7 +56,7 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 
 ## Current status (8 Dec 2026)
 Scaffold + synthetic image generator done; my 3 TODOs in tools/make_bill_images.py done.
-F1 part 1 (task 02a: app + upload) is on feat/f1-skeleton-upload, not merged; 77 tests pass.
+F1 part 1 (task 02a: app + upload) is on feat/f1-skeleton-upload, not merged; 78 tests pass.
 Not yet checked on a running server. Task 02b = Docker, HF Space, CI.
 Build mode since 8 Dec 2026; study notes for the viva are in docs/VIVA_NOTES.md.
 Step 2 docs added (DECISIONS, REQUIREMENTS, SOURCES, LEGAL_TEXT, FINAL_PLAN, PROJECT_BRIEF).

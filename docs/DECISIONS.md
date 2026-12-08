@@ -59,7 +59,7 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 - **Context (verified in Starlette 1.x source + a test):** Starlette reads the WHOLE multipart body before the endpoint runs, and spools any file part over 1 MB (`MultiPartParser.spool_max_size`) to a temporary file on disk. So a size check inside the endpoint is too late, and "never touches disk" is false by default.
 - **Decision:**
   1. Middleware checks `Content-Length` BEFORE parsing: missing → 411, larger than 5 MB + 64 KB (multipart overhead) → 413. Nothing is read.
-  2. Raise `MultiPartParser.spool_max_size` to 6 MB at start-up, so every accepted file stays in RAM.
+  2. `create_app` sets `MultiPartParser.spool_max_size` to `MAX_UPLOAD_BYTES` + 64 KB, so every accepted file stays in RAM. (Updated 8 Dec: it was a fixed 6 MB, which would have let bills reach disk if `MAX_UPLOAD_BYTES` were raised above that.)
   3. Endpoint re-checks the real file size (empty → 400, > 5 MB → 413) and the type by magic bytes (JPEG, PNG, PDF; else 415).
   4. Bytes are never logged or saved; the upload is closed after the response.
 - **Known gaps:** HEIC refused in F1; the spool setting is a global class attribute (documented in code); Hugging Face's proxy may enforce its own limits.
