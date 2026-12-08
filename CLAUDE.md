@@ -30,6 +30,7 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 - Polite refusals: ToU, multi-month, non-KE bill, not a bill.
 
 ## Hard rules
+- Never add Co-Authored-By or any AI attribution lines to commit messages.
 - eval/golden_set_v1.json and eval/FROZEN.sha256 are FROZEN. Never edit them. Changes go in a new versioned file.
 - app/schemas.py changes only when I ask.
 - Personal fields (name, address, CNIC, account/consumer/meter no., etc.) are never
