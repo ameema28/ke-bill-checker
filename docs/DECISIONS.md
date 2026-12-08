@@ -64,3 +64,18 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   3. Endpoint re-checks the real file size (empty → 400, > 5 MB → 413) and the type by magic bytes (JPEG, PNG, PDF; else 415).
   4. Bytes are never logged or saved; the upload is closed after the response.
 - **Known gaps:** HEIC refused in F1; the spool setting is a global class attribute (documented in code); Hugging Face's proxy may enforce its own limits.
+
+## ADR-014 Build mode — 8 Dec 2026 — Accepted
+- **Context:** limited time before the deadline; the final viva needs me to understand every part.
+- **Decision:** Claude Code writes all code. I review every plan and result. Every task adds an entry to the viva notes (private, `notes/`). No AI attribution lines in commits, but the README states that development is AI-assisted.
+- **Consequences:** faster delivery; I must set aside study time to explain the code myself.
+
+## ADR-015 Private notes and history rewrite before the first push — 8 Dec 2026 — Accepted
+- **Context:** the repo becomes public, and old commits contained study notes, plans and exam dates. `.gitignore` only affects future commits.
+- **Options:** (a) keep the notes in the repo; (b) add them to `.gitignore` only, which leaves them in history; (c) move them to an ignored `notes/` folder and remove them from history with `git filter-repo`.
+- **Decision:** (c), done before anything was pushed. The same rewrite replaced my personal email with my GitHub noreply address.
+- **Consequences:** all commit hashes changed; commits that only touched notes disappeared. A backup bundle outside the repo is kept until the first push works.
+
+## ADR-016 Container and CI — 8 Dec 2026 — Accepted
+- **Decision:** base image `python:3.11-slim`; run as uid 1000 (what Hugging Face uses); copy and install `requirements.txt` before the code so the layer is reused; allowlist `.dockerignore`; uvicorn access log off (it prints visitor IPs). CI on GitHub Actions: pytest, plus a Docker smoke test (build, run, `/health`, user id).
+- **Consequences:** one requirements file for now, so test packages are also in the image. This is a known, small cost; split the file later.

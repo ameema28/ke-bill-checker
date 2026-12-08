@@ -1,4 +1,6 @@
-"""Tests for your 3 TODO functions. They fail until you implement them."""
+"""Tests for the bill-image helpers in tools/make_bill_images.py:
+format_amount, draw_table and load_cases.
+"""
 import json
 from pathlib import Path
 
