@@ -1,3 +1,12 @@
 pydantic==2.14.4
 pillow==13.0.0
 pytest==9.2.0
+fastapi==0.165.2
+# Pinned on purpose: app/main.py relies on a Starlette internal (spool_max_size).
+starlette==1.10.0
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+jinja2==3.1.6
+pydantic-settings==2.16.4
+# Used by FastAPI's TestClient (Starlette 1.10 deprecates plain httpx).
+httpx2==2.18.1
