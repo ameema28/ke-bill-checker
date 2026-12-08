@@ -1,7 +1,5 @@
 """Unit tests: each calls one upload rule directly, with no server and no HTTP.
 (Integration tests, in tests/integration, send real requests through the whole app.)
-
-The detect_file_type tests fail until the TODO in app/services/upload.py is written.
 """
 import pytest
 

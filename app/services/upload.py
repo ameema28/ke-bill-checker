@@ -24,8 +24,14 @@ def detect_file_type(data: bytes) -> str | None:
         detect_file_type(b"\\xff\\xd8\\xff\\xe0...") -> "jpeg"
         detect_file_type(b"hello, I am text")    -> None
     """
-    # TODO (mine): write this using the signatures above.
-    raise NotImplementedError("detect_file_type is not written yet")
+    if data.startswith(b"%PDF-"):
+        return "pdf"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    # Anything else, including an empty file, is not a type we accept.
+    return None
 
 
 def check_size(size_bytes: int, max_bytes: int) -> None:

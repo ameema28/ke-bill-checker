@@ -40,11 +40,11 @@ def assert_error(response, status_code, code):
 
 
 def fake_detect_file_type(data):
-    """Stands in for the real detect_file_type, which is still a TODO.
+    """Stands in for the real detect_file_type in the logging and memory tests.
 
-    The logging and memory tests need an accepted upload but are not about type
-    detection. It is put in place with monkeypatch inside those tests only, and
-    pytest removes it again afterwards; the app code is never changed.
+    Those tests need an accepted upload but are not about type detection, so a
+    bug in detection cannot make them fail. It is put in place with monkeypatch
+    inside those tests only, and pytest removes it again afterwards.
     """
     return "jpeg"
 
