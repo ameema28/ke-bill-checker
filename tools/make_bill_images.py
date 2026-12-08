@@ -5,9 +5,6 @@ Usage:
 
 Every image carries a diagonal watermark and uses placeholder text
 ("XXXXXXXX") wherever a real bill would show personal data.
-
-Three functions are left as TODOs for you (format_amount, draw_table, load_cases).
-Until you write them, the script and tests/test_images.py fail with NotImplementedError.
 """
 from __future__ import annotations
 
@@ -51,7 +48,7 @@ LIGHT = (225, 225, 225)
 
 
 # ====================================================================
-# TODO (you): the three functions below. Keep the signatures.
+# Helpers: number format, golden-set loading, table drawing
 # ====================================================================
 
 def format_amount(x):

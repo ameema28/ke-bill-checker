@@ -1,6 +1,6 @@
 """Shape of the golden set: 30 cases, 15 per split, unique ids, valid bills.
 
-Reads the JSON directly (not via load_cases) so these checks don't depend on your TODO.
+Reads the JSON directly (not via load_cases) so these checks don't depend on the image generator.
 """
 import json
 from collections import Counter
