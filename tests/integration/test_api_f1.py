@@ -1,0 +1,236 @@
+"""Integration tests: each sends a request through the whole app with TestClient.
+(Unit tests, in tests/unit, call one function directly with no server.)
+
+AC numbers refer to docs/REQUIREMENTS.md, section F1.
+"""
+import asyncio
+import logging
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.datastructures import UploadFile
+
+from app.core.limits import UPLOAD_PATH, UploadSizeLimitMiddleware
+from app.main import create_app
+from app.services import upload
+
+MAX_BYTES = 5_242_880
+
+# Tiny stand-ins: only the first bytes matter, so no real images are needed.
+JPEG_BYTES = b"\xff\xd8\xff\xe0 pretend photo"
+PNG_BYTES = b"\x89PNG\r\n\x1a\n pretend image"
+PDF_BYTES = b"%PDF-1.7 pretend document"
+
+
+@pytest.fixture
+def client():
+    return TestClient(create_app())
+
+
+def upload_file(client, data, name="bill.jpg"):
+    return client.post(UPLOAD_PATH, files={"file": (name, data)})
+
+
+def assert_error(response, status_code, code):
+    assert response.status_code == status_code
+    body = response.json()
+    assert set(body) == {"error"}
+    assert set(body["error"]) == {"code", "message"}
+    assert body["error"]["code"] == code
+
+
+def fake_detect_file_type(data):
+    """Stands in for the real detect_file_type, which is still a TODO.
+
+    The logging and memory tests need an accepted upload but are not about type
+    detection. It is put in place with monkeypatch inside those tests only, and
+    pytest removes it again afterwards; the app code is never changed.
+    """
+    return "jpeg"
+
+
+# --- AC1, AC2: health and home page ---
+
+
+def test_health_returns_ok_and_version(client):
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "version": "0.1.0"}
+
+
+def test_home_page_has_form_and_legal_text(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    page = response.text
+    assert 'type="file"' in page
+    assert 'name="file"' in page
+    assert "Unofficial — not affiliated with K-Electric" in page
+    assert "Your bill stays private." in page  # privacy note
+    assert "not financial or legal advice" in page  # disclaimer
+    assert "It is not sent to any AI service yet." in page  # F1 test version
+    assert "{rules_as_of}" not in page  # no unfilled placeholder
+
+
+# --- AC3: accepted files ---
+
+
+@pytest.mark.parametrize(
+    "data, file_type",
+    [(JPEG_BYTES, "jpeg"), (PNG_BYTES, "png"), (PDF_BYTES, "pdf")],
+    ids=["jpeg", "png", "pdf"],
+)
+def test_supported_file_is_accepted(client, data, file_type):
+    response = upload_file(client, data)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "accepted": True,
+        "file_type": file_type,
+        "size_bytes": len(data),
+    }
+
+
+# --- AC4, AC5: size rules ---
+
+
+def test_empty_file_returns_400(client):
+    assert_error(upload_file(client, b""), 400, "empty_file")
+
+
+def test_file_one_byte_over_5_mb_returns_413(client):
+    # Small enough overall to pass the Content-Length gate, so this proves the
+    # second guard inside the endpoint.
+    assert_error(upload_file(client, b"x" * (MAX_BYTES + 1)), 413, "file_too_large")
+
+
+def test_oversized_content_length_returns_413_without_reading_body():
+    # Call the middleware directly, so we can watch whether the body is read.
+    async def app_must_not_run(scope, receive, send):
+        raise AssertionError("the request reached the app")
+
+    async def body_must_not_be_read():
+        raise AssertionError("the body was read")
+
+    sent_messages = []
+
+    async def record_reply(message):
+        sent_messages.append(message)
+
+    middleware = UploadSizeLimitMiddleware(app_must_not_run, MAX_BYTES)
+    too_big = str(MAX_BYTES + 65_536 + 1).encode()
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": UPLOAD_PATH,
+        "headers": [(b"content-length", too_big)],
+    }
+
+    asyncio.run(middleware(scope, body_must_not_be_read, record_reply))
+
+    assert sent_messages[0]["status"] == 413
+    assert b'"file_too_large"' in sent_messages[1]["body"]
+
+
+def test_oversized_upload_through_the_whole_app_returns_413(client):
+    # Proves that create_app really installs the gate.
+    response = upload_file(client, b"x" * (MAX_BYTES + 100_000))
+
+    assert_error(response, 413, "file_too_large")
+
+
+def test_missing_content_length_returns_411(client):
+    # A generator has no known length, so the client sends no Content-Length.
+    def body_in_pieces():
+        yield b"some bytes"
+
+    response = client.post(UPLOAD_PATH, content=body_in_pieces())
+
+    assert_error(response, 411, "length_required")
+
+
+# --- AC6: wrong type ---
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["notes.txt", "bill.jpg"],
+    ids=["txt", "txt-renamed-jpg"],
+)
+def test_text_file_returns_415_whatever_its_name(client, name):
+    response = upload_file(client, b"these are just words", name=name)
+
+    assert_error(response, 415, "unsupported_type")
+    assert "PDF" in response.json()["error"]["message"]
+
+
+# --- AC7, AC8: error shape ---
+
+
+def test_missing_file_field_returns_422_in_our_shape(client):
+    response = client.post(UPLOAD_PATH, data={"something_else": "value"})
+
+    assert_error(response, 422, "invalid_request")
+
+
+def test_unknown_address_returns_404_in_our_shape(client):
+    assert_error(client.get("/no-such-page"), 404, "http_error")
+
+
+def test_unexpected_error_returns_generic_500(monkeypatch):
+    def broken_check_size(size_bytes, max_bytes):
+        raise RuntimeError("secret internal detail")
+
+    monkeypatch.setattr(upload, "check_size", broken_check_size)
+    # By default TestClient re-raises server errors inside the test; we want to
+    # see the reply a real user would get.
+    client = TestClient(create_app(), raise_server_exceptions=False)
+
+    response = upload_file(client, JPEG_BYTES)
+
+    assert_error(response, 500, "internal_error")
+    assert "secret internal detail" not in response.text
+    assert "Traceback" not in response.text
+
+
+# --- AC9: privacy ---
+
+
+def test_log_has_no_file_bytes_or_file_name(client, caplog, monkeypatch):
+    monkeypatch.setattr(upload, "detect_file_type", fake_detect_file_type)
+    # Capture everything, from every library, down to DEBUG.
+    caplog.set_level(logging.DEBUG)
+    data = b"\xff\xd8\xff PRIVATE-BILL-CONTENT"
+
+    response = upload_file(client, data, name="my-private-name.jpg")
+
+    assert response.status_code == 200
+    assert "PRIVATE-BILL-CONTENT" not in caplog.text
+    assert "my-private-name" not in caplog.text
+    # And the line we do want is there.
+    assert "request_id=" in caplog.text
+    assert f"path={UPLOAD_PATH}" in caplog.text
+    assert "status=200" in caplog.text
+    assert "latency_ms=" in caplog.text
+    assert f"size_bytes={len(data)}" in caplog.text
+    assert "file_type=jpeg" in caplog.text
+
+
+def test_3_mb_upload_stays_in_memory(client, monkeypatch):
+    monkeypatch.setattr(upload, "detect_file_type", fake_detect_file_type)
+    rolled_to_disk = []
+    real_read = UploadFile.read
+
+    async def read_and_note_where_the_file_is(self, size=-1):
+        # `_rolled` is True once Python has moved the temporary file to disk.
+        rolled_to_disk.append(self.file._rolled)
+        return await real_read(self, size)
+
+    monkeypatch.setattr(UploadFile, "read", read_and_note_where_the_file_is)
+
+    response = upload_file(client, b"x" * (3 * 1024 * 1024))
+
+    assert response.status_code == 200
+    assert rolled_to_disk == [False]
