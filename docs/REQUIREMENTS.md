@@ -6,6 +6,8 @@ Format: "As a <who>, I want <what>, so that <why>." AC = testable Given/When/The
 ## F1 Skeleton, health check, upload, deploy — FINAL (8 Dec 2026)
 **US-1.1** As a Karachi KE customer, I want to upload a photo or PDF of my bill and get an immediate, clear answer on whether the file was accepted, so I know I can continue or what to fix.
 **US-1.2** As the developer, I want a health endpoint and a public deployed version from day one, so there is always a working app to show.
+**US-1.3** As an examiner or recruiter, I want a public GitHub repo with a clear README, passing CI and no private notes or secrets in its history, so I can trust and run the project.
+**US-1.4** As a user of the test version, I want the page to say only what is true today.
 
 | # | Acceptance criterion | Test type |
 |---|---|---|
@@ -18,9 +20,12 @@ Format: "As a <who>, I want <what>, so that <why>." AC = testable Given/When/The
 | 7 | No file field → 422 (FastAPI validation), same JSON error shape | integration |
 | 8 | Any unexpected error → 500 with a generic message; no stack trace or file content in the response | integration |
 | 9 | Accepted uploads stay in memory (spool limit raised above 5 MB) and are never saved or logged; logs show only request id, size, type, status, latency | code review + test |
-| 10 | `docker build` + `docker run -p 7860:7860` serves `/health` locally | manual |
-| 11 | The Hugging Face Space is "Running" and `/health` works on the public link; no secrets in git | manual |
-| 12 | All tests pass in CI (GitHub Actions) | CI |
+| 10 | `docker build` + `docker run -p 7860:7860` serves `/health` locally; the container runs as uid 1000 | manual + CI |
+| 11 | The Hugging Face Space is "Running"; `/health` on the public link returns version 0.2.0; `/` loads; no secrets in git | manual |
+| 12 | GitHub Actions runs on push and pull_request: job "tests" (pytest, Python 3.11) and job "docker" (build, run, curl `/health` = 200); both green on main | CI |
+| 13 | Private notes live in git-ignored `notes/` and appear in no commit of any branch; a verified backup bundle exists outside the repo | manual |
+| 14 | The page shows "not affiliated with K-Electric" exactly once and "not financial or legal advice"; the privacy bullets describe only the test version; no report-footer disclaimer | integration |
+| 15 | README: Hugging Face front matter, honest status, privacy, run steps, limitations, no invented numbers | review |
 
 ## F2 Extraction — DRAFT
 **US-2.1** As a customer, I want the app to read the numbers from my bill so I don't type them.
