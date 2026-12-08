@@ -36,7 +36,7 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 - **Options:** Django + DRF (admin, ORM, auth built in) vs FastAPI (small, async, Pydantic native).
 - **Decision:** FastAPI. Why: the skills I need (REST, status codes, validation, DB, async, logging, errors) are framework-free; Django's built-ins (admin, user models) go unused because bills are never stored.
 
-## ADR-008 Hosting: one Hugging Face Docker Space — 8 Dec 2026 — Accepted (supersedes Gradio/Streamlit recommendation in FINAL_PLAN 22 Nov)
+## ADR-008 Hosting: one Hugging Face Docker Space — 8 Dec 2026 — Accepted (supersedes Gradio/Streamlit recommendation in the 22 Nov final plan (private notes, not in the repo))
 - **Decision:** FastAPI + simple HTML pages (Jinja2) in one Docker Space, free CPU, port 7860. API keys only in Space secrets. Vercel frontend (Stitch design) = later layer calling the same API; keys never in the frontend.
 - **Consequences:** Space sleeps when idle (slow first request); disk is not persistent.
 
