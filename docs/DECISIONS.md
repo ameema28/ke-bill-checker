@@ -54,7 +54,8 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 - **Option B, layered (recommended):** `app/main.py` (create_app), `app/api/` (routes), `app/services/` (pure logic, e.g. upload validation), `app/core/config.py` (settings), `app/templates/`. Pure functions are unit-testable; routes stay thin.
 - **Decision:** Option B, layered.
 
-## ADR-013 Upload validation — 8 Dec 2026 — PROPOSED (with F1; corrected same day)
+## ADR-013 Upload validation — 8 Dec 2026 — Accepted (with F1; corrected same day)
+- Implemented in F1 (app/core/limits.py, app/main.py)
 - **Context (verified in Starlette 1.x source + a test):** Starlette reads the WHOLE multipart body before the endpoint runs, and spools any file part over 1 MB (`MultiPartParser.spool_max_size`) to a temporary file on disk. So a size check inside the endpoint is too late, and "never touches disk" is false by default.
 - **Decision:**
   1. Middleware checks `Content-Length` BEFORE parsing: missing → 411, larger than 5 MB + 64 KB (multipart overhead) → 413. Nothing is read.
