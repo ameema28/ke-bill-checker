@@ -4,11 +4,20 @@ A factory function (instead of building everything at import time) lets each
 test create its own fresh app, with its own settings if needed.
 """
 from fastapi import FastAPI
+from starlette.formparsers import MultiPartParser
 
-from app.api import health
+from app.api import bills, health
 from app.core.config import Settings
 from app.core.errors import register_error_handlers
+from app.core.limits import UploadSizeLimitMiddleware
 from app.core.logging import RequestLogMiddleware, configure_logging
+
+# By default Starlette reads the whole body before our endpoint runs, and moves
+# any file part over 1 MB into a temporary file on disk. We promise that bills
+# are never written to disk, so the limit is raised above the largest upload we
+# accept (5 MB). This is a class attribute, so it applies to the whole process.
+# It relies on a Starlette internal; pinned in requirements.txt, re-check on upgrade.
+MultiPartParser.spool_max_size = 6 * 1024 * 1024
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,9 +30,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Stored on the app so that routes can read the same settings.
     app.state.settings = settings
 
+    # The middleware added last runs first. Logging goes last so that it also
+    # records the requests that the size limit refuses.
+    app.add_middleware(
+        UploadSizeLimitMiddleware, max_upload_bytes=settings.MAX_UPLOAD_BYTES
+    )
     app.add_middleware(RequestLogMiddleware)
+
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(bills.router)
 
     return app
 
