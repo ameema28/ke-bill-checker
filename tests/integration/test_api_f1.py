@@ -69,14 +69,14 @@ def test_home_page_has_form_and_legal_text(client):
     page = response.text
     assert 'type="file"' in page
     assert 'name="file"' in page
-    assert "Unofficial — not affiliated with K-Electric" in page
-    assert "Your bill stays private." in page  # privacy note
-    assert "not financial or legal advice" in page  # disclaimer
-    # F1 test version sentence
-    assert (
-        "It is not sent to any AI service or saved, "
-        "and its contents and name are never logged." in page
-    )
+    # AC14: one banner carries both warnings.
+    assert page.count("not affiliated with K-Electric") == 1
+    assert "not financial or legal advice" in page
+    # AC14: the privacy note describes only what the test version does.
+    assert "Your bill stays private." in page
+    assert "It is not sent to any AI service" in page
+    assert "Google Gemini" not in page  # arrives with extraction (F2)
+    assert "This report checks" not in page  # arrives with the report (F4)
     assert "{rules_as_of}" not in page  # no unfilled placeholder
 
 

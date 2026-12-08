@@ -13,23 +13,20 @@
     .banner { background: #fff4ce; border: 1px solid #d9b500; padding: 0.5rem 0.75rem; }
     form { margin: 1.5rem 0; }
     #result { font-weight: bold; }
-    footer { border-top: 1px solid #ccc; font-size: 0.9rem; color: #444; }
   </style>
 </head>
 <body>
   <h1>KE Bill Checker</h1>
-  <p><strong>Unofficial — not affiliated with K-Electric</strong></p>
-  <p class="banner">Unofficial tool — not affiliated with K-Electric. Information only, not financial or legal advice.</p>
-  <p class="banner">Test version: your file is only checked for type and size. It is not sent to any AI service or saved, and its contents and name are never logged.</p>
+  <p class="banner">Unofficial — not affiliated with K-Electric. Information only, not financial or legal advice.</p>
 
   <section>
     <h2>Privacy</h2>
     <p><strong>Your bill stays private.</strong></p>
     <ul>
       <li>Before uploading, cover your name, address, account number and CNIC (if shown).</li>
-      <li>Your file is sent to an AI service (Google Gemini, or Anthropic Claude if Gemini is down) only to read the numbers. That service's own data policy applies (link in the README).</li>
-      <li>We do not save your bill photo or PDF. It is deleted from memory as soon as it is read.</li>
-      <li>We keep a small technical log (time, which AI service, how long it took, cost, success/failure). It never contains numbers or text from your bill.</li>
+      <li>Test version: your file is only checked for type and size. It is not sent to any AI service.</li>
+      <li>Your file is not saved. It stays in memory and is dropped after the check.</li>
+      <li>Our log keeps only technical details (request id, file size, file type, status, time taken), never your file's name or contents.</li>
       <li>Please don't upload anyone else's bill without their permission.</li>
     </ul>
   </section>
@@ -42,10 +39,6 @@
   </form>
   <!-- aria-live makes screen readers announce the result when it appears. -->
   <p id="result" aria-live="polite"></p>
-
-  <footer>
-    <p>This report checks the arithmetic on your bill and compares the main rates with the official tariff we have loaded. It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread). For an official answer, contact K-Electric (118) or NEPRA.</p>
-  </footer>
 
   <script>
     const form = document.getElementById("upload-form");
