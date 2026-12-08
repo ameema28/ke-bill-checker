@@ -55,11 +55,14 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   questions at the end of every task.
 
 ## Current status (8 Dec 2026)
-Scaffold + synthetic image generator done; my 3 TODOs in tools/make_bill_images.py done; 51 tests pass.
+Scaffold + synthetic image generator done; my 3 TODOs in tools/make_bill_images.py done.
+F1 part 1 (task 02a: app + upload) is on feat/f1-skeleton-upload, not merged. My TODO:
+detect_file_type in app/services/upload.py; 66 of 77 tests pass, the other 11 wait for it.
+Then mark ADR-013 Accepted. Task 02b = Docker, HF Space, CI.
 Step 2 docs added (DECISIONS, REQUIREMENTS, SOURCES, LEGAL_TEXT, FINAL_PLAN, PROJECT_BRIEF).
 Golden set v1 fixed pre-measurement by tools/fix_golden_v1.py (new hash in eval/FROZEN.sha256).
 Golden set, FROZEN.sha256, .gitattributes and tests/test_golden_frozen.py stay uncommitted
-until I check the LPS formula on a real bill. Next: F1 (docs/CLAUDE_CODE_PROMPT_02.md).
+until I check the LPS formula on a real bill.
 Update this section when that changes.
 
 ## Feature order (replaces M1-M4; details in docs/FINAL_PLAN.md)
