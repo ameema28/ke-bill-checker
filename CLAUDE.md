@@ -12,7 +12,7 @@ Read before any task: docs/REQUIREMENTS.md (user stories + acceptance criteria),
 docs/DECISIONS.md (ADR log), docs/BILL_LAYOUT.md (fields and checks), LEARNING_NOTES.md.
 
 ## Stack
-Python 3.12, FastAPI + Pydantic v2, Jinja2 HTML pages, pytest, SQLAlchemy + Alembic (from F2),
+Python 3.11, FastAPI + Pydantic v2, Jinja2 HTML pages, pytest, SQLAlchemy + Alembic (from F2),
 Docker on one Hugging Face Docker Space (port 7860). LLM: Gemini primary, Claude fallback,
 both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 
@@ -30,6 +30,7 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 - Polite refusals: ToU, multi-month, non-KE bill, not a bill.
 
 ## Hard rules
+- Never add Co-Authored-By or any AI attribution lines to commit messages.
 - eval/golden_set_v1.json and eval/FROZEN.sha256 are FROZEN. Never edit them. Changes go in a new versioned file.
 - app/schemas.py changes only when I ask.
 - Personal fields (name, address, CNIC, account/consumer/meter no., etc.) are never
@@ -42,22 +43,27 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 - No network calls in tests (mock the LLM). Free tiers only.
 - Errors return JSON {"error": {"code", "message"}} with the right status code; no tracebacks to users.
 
-## How to work with me (learning mode)
+## How to work with me (build mode)
 - Always show a plan and wait for my approval.
 - Work on a feature branch (feat/<name>); small commits with clear messages (feat:, fix:, test:, docs:, chore:).
 - One small feature per task.
-- Write helpers, plumbing, API, UI and tests yourself. Leave ONLY the check logic
-  (A1-A5, R1-R2, U1, expected-vs-charged calculation) and any function the task prompt
-  names as mine, as TODOs for me: signature + docstring + examples + failing tests. Never implement those.
+- Claude Code writes all code (build mode, decided 8 Dec 2026). After every task, add an entry
+  to docs/VIVA_NOTES.md: what was built, why, key functions in plain words (one input/output
+  example each), decisions taken, and 5 likely examiner questions with 2-line answers.
 - After each task: PR-style summary (what, why, how tested, risks), explain every changed
   file in plain language, add new concepts to LEARNING_NOTES.md, show the pytest output.
+- Final viva with an external examiner: plain names, why-comments, commit bodies, and viva
+  questions at the end of every task.
 
 ## Current status (8 Dec 2026)
-Scaffold + synthetic image generator done; my 3 TODOs in tools/make_bill_images.py done; 51 tests pass.
+Scaffold + synthetic image generator done; my 3 TODOs in tools/make_bill_images.py done.
+F1 part 1 (task 02a: app + upload) is on feat/f1-skeleton-upload, not merged; 78 tests pass.
+Not yet checked on a running server. Task 02b = Docker, HF Space, CI.
+Build mode since 8 Dec 2026; study notes for the viva are in docs/VIVA_NOTES.md.
 Step 2 docs added (DECISIONS, REQUIREMENTS, SOURCES, LEGAL_TEXT, FINAL_PLAN, PROJECT_BRIEF).
 Golden set v1 fixed pre-measurement by tools/fix_golden_v1.py (new hash in eval/FROZEN.sha256).
 Golden set, FROZEN.sha256, .gitattributes and tests/test_golden_frozen.py stay uncommitted
-until I check the LPS formula on a real bill. Next: F1 (docs/CLAUDE_CODE_PROMPT_02.md).
+until I check the LPS formula on a real bill.
 Update this section when that changes.
 
 ## Feature order (replaces M1-M4; details in docs/FINAL_PLAN.md)

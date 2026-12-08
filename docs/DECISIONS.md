@@ -49,16 +49,17 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 ## ADR-011 Money as floats with ±Rs 1 tolerance — 21 Nov 2026 — Accepted
 - **Why:** bills print 2 decimals, Gemini returns floats; tolerance absorbs KE's own rounding. Decimal = later if a check ever fails on rounding alone.
 
-## ADR-012 F1 app structure — 8 Dec 2026 — PROPOSED (Amy to choose)
+## ADR-012 F1 app structure — 8 Dec 2026 — Accepted — Option B, layered (chosen 8 Dec 2026)
 - **Option A, flat:** everything in `app/main.py`. Fast to write; gets messy by F3.
 - **Option B, layered (recommended):** `app/main.py` (create_app), `app/api/` (routes), `app/services/` (pure logic, e.g. upload validation), `app/core/config.py` (settings), `app/templates/`. Pure functions are unit-testable; routes stay thin.
-- **Decision:** _fill in after choosing_.
+- **Decision:** Option B, layered.
 
-## ADR-013 Upload validation — 8 Dec 2026 — PROPOSED (with F1; corrected same day)
+## ADR-013 Upload validation — 8 Dec 2026 — Accepted (with F1; corrected same day)
+- Implemented in F1 (app/core/limits.py, app/main.py)
 - **Context (verified in Starlette 1.x source + a test):** Starlette reads the WHOLE multipart body before the endpoint runs, and spools any file part over 1 MB (`MultiPartParser.spool_max_size`) to a temporary file on disk. So a size check inside the endpoint is too late, and "never touches disk" is false by default.
 - **Decision:**
   1. Middleware checks `Content-Length` BEFORE parsing: missing → 411, larger than 5 MB + 64 KB (multipart overhead) → 413. Nothing is read.
-  2. Raise `MultiPartParser.spool_max_size` to 6 MB at start-up, so every accepted file stays in RAM.
+  2. `create_app` sets `MultiPartParser.spool_max_size` to `MAX_UPLOAD_BYTES` + 64 KB, so every accepted file stays in RAM. (Updated 8 Dec: it was a fixed 6 MB, which would have let bills reach disk if `MAX_UPLOAD_BYTES` were raised above that.)
   3. Endpoint re-checks the real file size (empty → 400, > 5 MB → 413) and the type by magic bytes (JPEG, PNG, PDF; else 415).
   4. Bytes are never logged or saved; the upload is closed after the response.
 - **Known gaps:** HEIC refused in F1; the spool setting is a global class attribute (documented in code); Hugging Face's proxy may enforce its own limits.
