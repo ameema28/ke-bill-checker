@@ -58,7 +58,7 @@ def test_health_returns_ok_and_version(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.1.0"}
+    assert response.json() == {"status": "ok", "version": "0.2.0"}
 
 
 def test_home_page_has_form_and_legal_text(client):
