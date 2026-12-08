@@ -57,15 +57,14 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   questions at the end of every task.
 
 ## Current status (8 Dec 2026)
-Scaffold + synthetic image generator done; my 3 TODOs in tools/make_bill_images.py done.
-F1 part 1 (task 02a: app + upload) is on feat/f1-skeleton-upload, not merged; 78 tests pass.
-Not yet checked on a running server. Task 02b = Docker, HF Space, CI.
-Build mode since 8 Dec 2026; study notes for the viva are in notes/VIVA_NOTES.md.
-Step 2 docs added (DECISIONS, REQUIREMENTS, SOURCES, LEGAL_TEXT; FINAL_PLAN and
-PROJECT_BRIEF are now in notes/).
-Golden set v1 fixed pre-measurement by tools/fix_golden_v1.py (new hash in eval/FROZEN.sha256).
-Golden set, FROZEN.sha256, .gitattributes and tests/test_golden_frozen.py stay uncommitted
-until I check the LPS formula on a real bill.
+Scaffold + synthetic image generator done.
+F1 part 1 (task 02a: app + upload) is merged into main; 78 tests pass.
+Task 02b (private notes, page fixes, Docker, CI, README, DEPLOY) is done when feat/02b-deploy
+is merged. After that I push to GitHub and the HF Space (docs/DEPLOY.md); AC11 and AC12 can
+only be checked then.
+Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
+was rewritten to remove them before the first push (ADR-015).
+Golden set v1 is committed and frozen (fixes recorded in ADR-005).
 Update this section when that changes.
 
 ## Feature order (replaces M1-M4; details in notes/FINAL_PLAN.md)
