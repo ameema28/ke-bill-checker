@@ -1,17 +1,28 @@
 # BILL_LAYOUT.md — K-Electric residential bill spec (SOURCE OF TRUTH for extraction)
 
-Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 Nov 2026. Personal values deliberately NOT recorded.
+Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 Nov 2026. Personal values deliberately NOT recorded. Updated 8 Dec 2026: input formats, refusal list synced, tariff sources.
 
 ## Hard rules
 - Only fields listed under "EXTRACT" are extracted. Nothing else.
 - PERSONAL fields are NEVER extracted, stored, logged or sent back to the frontend: name, address, CNIC, Account No., Contract No., Invoice No., Dispatch ID, Consumer No., Meter No., Security Deposit, QR codes/barcodes, payment stamps.
-- Tariff numbers below are HINTS, not facts. Rates are coded ONLY from the official SRO with an "effective from" date.
+- Tariff numbers below are HINTS, not facts. Rates are coded ONLY from the official source listed in tariffs/SOURCES.md, with "rules as of" and effective dates.
 
-## Bill types
-1. Residential A1-R, non-ToU, unprotected (one "Energy" meter row) -> IN SCOPE
-2. Residential A1-R, non-ToU, protected (rate line label contains "(Protected)") -> IN SCOPE
-3. ToU meter (rows "Energy - Off Peak" / "Energy - Peak") -> polite refusal: "Time-of-use bills aren't supported yet"
-4. No. of Month(s) > 1 -> polite refusal: "Multi-month bills aren't supported yet"
+## Input
+- Accepted: JPEG, PNG (phone photo or screenshot) and PDF (KE e-bill), max 5 MB, checked by file signature.
+- Not accepted (F1): HEIC, GIF, WebP, Word files → "Please upload a JPEG/PNG photo or the PDF bill".
+- PDF: first page = bill front; back page optional. Multi-bill PDFs not supported.
+- Files are processed in memory and never stored.
+
+## Bill types and refusals (same list as golden set + REQUIREMENTS)
+| Case | Detected by | App answer |
+|---|---|---|
+| Residential A1-R, non-ToU, unprotected (one "Energy" meter row) | meter_rows | IN SCOPE |
+| Residential A1-R, non-ToU, protected (rate label contains "(Protected)") | charge row label | IN SCOPE |
+| ToU meter ("Energy - Off Peak" / "Energy - Peak") | `is_tou` | Refusal `tou`: "Time-of-use bills aren't supported yet" |
+| No. of Month(s) > 1 | `no_of_months` | Refusal `multi_month`: "Multi-month bills aren't supported yet" |
+| Another company's bill | `document_type = other_bill` | Refusal `not_ke` |
+| Not a bill | `document_type = not_a_bill` | Refusal `not_a_bill` |
+| Bill month outside loaded tariff versions | tariff lookup | Report runs; R1/R2 = "Can't check: rate rules for this month not loaded" |
 
 ## EXTRACT (front page)
 Header / customer box (non-personal only):
@@ -22,14 +33,14 @@ Electricity You Have Used (one row per meter register):
 - register_name ("Energy" | "Energy - Off Peak" | "Energy - Peak"), previous_reading, current_reading, units_kwh, mdi_kw (optional)
 
 13 Month Usage History (bar chart, units printed on bars):
-- list of {month, units}, oldest -> current. OCR risk: small text -> user must confirm the 6 months used for protected check.
+- list of {month, units}, oldest → current. OCR risk: small text → user must confirm the 6 months used for the protected check.
 
 Bill Calculation header:
 - reading_date (current only), no_of_months, bill_charge_mode (seen: "NORM"), installation_date (optional)
 
 Bill Calculation rows (each: label, units, rate, amount; units/rate may be blank):
 - Fixed Charges (units = kW, rate = Rs/kW)
-- Variable charge line(s) — label carries slab, e.g. "Variable Upto 300 Units", "Variable Upto 100 Units (Protected)"
+- Variable charge line(s) — label carries slab, e.g. "Variable Upto 300 Units", "Variable Upto 100 Units (Protected)"; ToU bills have off-peak/peak lines (exact labels unconfirmed)
 - Uniform Quarterly Adjustment (1 or 2 lines; fractional units; rate may be negative)
 - FCA (with month label, e.g. "FCA Jul-26")
 - Additional Surcharge (PHL)
@@ -40,31 +51,31 @@ Bill Calculation rows (each: label, units, rate, amount; units/rate may be blank
 - Opening Balance, Payments/Adjustment, Previous Dues, Remaining Dues, Current Bill Amount
 - Amount Payable within Due Date, Late Payment Surcharge (5%), Late Payment Surcharge (10%), Amount Payable with 5% LPS, Amount Payable with 10% LPS
 
-Optional (not used by checks in MVP): Billing & Payment History (3 months: MM/YY, billed, pay date, payment), Message Board text.
+Optional (not used by checks in MVP): Billing & Payment History, Message Board text.
 
 ## EXTRACT (back page, optional)
-- meter photo timestamp(s) (date + time) — cross-check for reading_date
-- complaint channels are static info (KE 118, WhatsApp, NEPRA, Wafaqi Mohtasib) -> hard-code in app, don't extract
+- meter photo timestamp(s) — cross-check for reading_date
+- complaint channels are static info (KE 118, WhatsApp, NEPRA, Wafaqi Mohtasib) → hard-coded in app, not extracted
 
 ## KEY FACT: billing days are NOT printed
-Only current reading_date is shown. Previous reading date only from last month's bill (upload) or user-typed date. Otherwise the >30-day check = ❓ "can't check".
+Only the current reading_date is shown. Previous reading date only from last month's bill or user-typed date. Otherwise the >30-day check (stretch) = "Can't check".
 
 ## Checks and the fields they need
 | # | Check | Fields | Result if data missing |
 |---|---|---|---|
-| A1 | units = current - previous reading | readings, units | ❓ |
-| A2 | each row units x rate = amount (±Rs 1) | calc rows | ❓ per row |
-| A3 | UQA units sum = total units | UQA rows, units | ❓ |
-| A4 | rows sum to Electricity Charges; taxes sum to Taxes and Duties; total; payable | calc rows, subtotals | ❓ |
-| A5 | LPS 5%/10% arithmetic | payable, LPS lines | ❓ |
-| R1 | variable rate matches official SRO for category + units | units, rate, label, bill_month | ❓ "rate not verified" if no SRO for that date |
-| R2 | fixed charge Rs/kW matches SRO slab | sanctioned load, fixed row | ❓ "rate not verified" |
-| P1 | protected status vs last 6 months (user-confirmed) | history, label | stretch; definition from official source first |
-| M1 | bill_charge_mode == "NORM" else ⚠️ "not a normal reading" | mode | ❓ |
-| M2 | no_of_months == 1, else polite refusal (multi-month not supported) | months | ❓ |
-| B1 | billing period days (>30 ⚠️ + pro-rata view) | reading_date + previous reading date | stretch; ❓ without previous date |
+| A1 | units = current − previous reading | readings, units | Can't check |
+| A2 | each row units × rate = amount (±Rs 1) | calc rows | Can't check per row |
+| A3 | UQA units sum = total units | UQA rows, units | Can't check |
+| A4 | rows sum to Electricity Charges; taxes sum to Taxes and Duties; total; payable | calc rows, subtotals | Can't check |
+| A5 | LPS 5%/10% arithmetic (base: Electricity Charges for current month — CONFIRM on a real bill) | payable, LPS lines | Can't check |
+| R1 | variable rate matches official tariff for category + units + bill month | units, rate, label, bill_month | Can't check "rate rules not loaded" |
+| R2 | fixed Rs/kW matches tariff slab | sanctioned load, fixed row | Can't check |
+| P1 | protected status vs last 6 months (user-confirmed) | history, label | stretch; needs official wording first |
+| M1 | bill_charge_mode == "NORM" else Worth checking "not a normal reading" | mode | Can't check |
+| M2 | no_of_months == 1 else refusal `multi_month` | months | Can't check |
+| B1 | billing days (>30 Worth checking + pro-rata view) | reading_date + previous reading date | stretch |
 
-A = arithmetic (always checked). R = rate correctness (only with official source).
+A = arithmetic (always). R = rate correctness (only with an official source, see tariffs/SOURCES.md; footer shows "rules as of").
 
 ## Tariff HINTS seen on Sep-26 bills (NOT facts)
 Protected 1-100 ~Rs 10.54/unit, fixed ~Rs 200/kW; Unprotected 201-300 ~Rs 33.10/unit, fixed ~Rs 350/kW; ToU off-peak/peak ~34.53/46.85; PHL differs protected vs unprotected.

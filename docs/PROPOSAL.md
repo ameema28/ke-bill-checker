@@ -1,3 +1,6 @@
+> **Historical record — submitted to the trainer on 21 Nov 2026. Superseded on 8 Dec 2026.**
+> Do not edit below this note. Current decisions: docs/DECISIONS.md (focus → Development, ADR-006; FastAPI on one Hugging Face Docker Space instead of Next.js on Vercel, ADR-007/008; Gemini primary + Claude fallback, ADR-009). Current plan: docs/FINAL_PLAN.md.
+
 # Capstone Proposal: KE Bill Checker
 
 **Title:** KE Bill Checker: check your K-Electric bill's arithmetic and tariff rates from a photo
