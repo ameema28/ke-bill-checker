@@ -73,7 +73,10 @@ def test_home_page_has_form_and_legal_text(client):
     assert "Your bill stays private." in page  # privacy note
     assert "not financial or legal advice" in page  # disclaimer
     # F1 test version sentence
-    assert "It is not sent to any AI service, and nothing is saved or logged." in page
+    assert (
+        "It is not sent to any AI service or saved, "
+        "and its contents and name are never logged." in page
+    )
     assert "{rules_as_of}" not in page  # no unfilled placeholder
 
 

@@ -12,7 +12,7 @@ Unofficial tool — not affiliated with K-Electric. Information only, not financ
 - Please don't upload anyone else's bill without their permission.
 
 ## F1 test version (upload page, until extraction is built)
-Test version: your file is only checked for type and size. It is not sent to any AI service, and nothing is saved or logged.
+Test version: your file is only checked for type and size. It is not sent to any AI service or saved, and its contents and name are never logged.
 
 ## Disclaimer (report page footer)
 This report checks the arithmetic on your bill and compares the main rates with the official tariff we have loaded. It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread). Rate rules as of {rules_as_of}; source: {source_title}. For an official answer, contact K-Electric (118) or NEPRA.
