@@ -1,0 +1,53 @@
+# Continuous integration: GitHub runs these jobs on a fresh machine for every
+# push and pull request. No secrets are needed: the tests call no outside service.
+name: CI
+
+on:
+  push:          # every branch
+  pull_request:
+
+# The jobs only need to read the code.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"  # same as the Dockerfile
+          cache: pip              # reuse downloaded packages between runs
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -v
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -t ke-bill-checker .
+
+      - name: Start the container
+        run: docker run -d -p 7860:7860 --name app ke-bill-checker
+
+      # The server needs a moment to start, so ask once a second for up to 30 s.
+      - name: Wait for /health to answer
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 1 http://localhost:7860/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "/health did not answer within 30 seconds"
+          exit 1
+
+      - name: Check the container runs as user 1000
+        run: test "$(docker exec app id -u)" = "1000"
+
+      - name: Show container logs if something failed
+        if: failure()
+        run: docker logs app
