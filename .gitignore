@@ -9,3 +9,9 @@ eval/images/
 # Real customer bills must never enter git
 real_bills/
 *.log
+# Private study notes and plans; never published
+notes/
+# Other env files such as .env.local can hold secrets too
+.env.*
+# ...but the example with fake values stays in git
+!.env.example
