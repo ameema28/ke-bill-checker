@@ -1,0 +1,11 @@
+# Allowlist: ignore everything, then allow only what the image needs.
+# A new private file or folder is therefore left out without anyone remembering to add it.
+*
+!requirements.txt
+!app/
+!tariffs/
+
+# Excluded again, even inside the allowed folders.
+**/__pycache__
+**/*.pyc
+**/.env*
