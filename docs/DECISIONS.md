@@ -49,10 +49,10 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 ## ADR-011 Money as floats with ±Rs 1 tolerance — 21 Nov 2026 — Accepted
 - **Why:** bills print 2 decimals, Gemini returns floats; tolerance absorbs KE's own rounding. Decimal = later if a check ever fails on rounding alone.
 
-## ADR-012 F1 app structure — 8 Dec 2026 — PROPOSED (Amy to choose)
+## ADR-012 F1 app structure — 8 Dec 2026 — Accepted — Option B, layered (chosen 8 Dec 2026)
 - **Option A, flat:** everything in `app/main.py`. Fast to write; gets messy by F3.
 - **Option B, layered (recommended):** `app/main.py` (create_app), `app/api/` (routes), `app/services/` (pure logic, e.g. upload validation), `app/core/config.py` (settings), `app/templates/`. Pure functions are unit-testable; routes stay thin.
-- **Decision:** _fill in after choosing_.
+- **Decision:** Option B, layered.
 
 ## ADR-013 Upload validation — 8 Dec 2026 — PROPOSED (with F1; corrected same day)
 - **Context (verified in Starlette 1.x source + a test):** Starlette reads the WHOLE multipart body before the endpoint runs, and spools any file part over 1 MB (`MultiPartParser.spool_max_size`) to a temporary file on disk. So a size check inside the endpoint is too late, and "never touches disk" is false by default.

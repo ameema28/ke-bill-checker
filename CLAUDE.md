@@ -12,7 +12,7 @@ Read before any task: docs/REQUIREMENTS.md (user stories + acceptance criteria),
 docs/DECISIONS.md (ADR log), docs/BILL_LAYOUT.md (fields and checks), LEARNING_NOTES.md.
 
 ## Stack
-Python 3.12, FastAPI + Pydantic v2, Jinja2 HTML pages, pytest, SQLAlchemy + Alembic (from F2),
+Python 3.11, FastAPI + Pydantic v2, Jinja2 HTML pages, pytest, SQLAlchemy + Alembic (from F2),
 Docker on one Hugging Face Docker Space (port 7860). LLM: Gemini primary, Claude fallback,
 both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 
@@ -51,6 +51,8 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   names as mine, as TODOs for me: signature + docstring + examples + failing tests. Never implement those.
 - After each task: PR-style summary (what, why, how tested, risks), explain every changed
   file in plain language, add new concepts to LEARNING_NOTES.md, show the pytest output.
+- Final viva with an external examiner: plain names, why-comments, commit bodies, and viva
+  questions at the end of every task.
 
 ## Current status (8 Dec 2026)
 Scaffold + synthetic image generator done; my 3 TODOs in tools/make_bill_images.py done; 51 tests pass.
