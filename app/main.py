@@ -6,7 +6,7 @@ test create its own fresh app, with its own settings if needed.
 from fastapi import FastAPI
 from starlette.formparsers import MultiPartParser
 
-from app.api import bills, health
+from app.api import bills, health, pages
 from app.core.config import Settings
 from app.core.errors import register_error_handlers
 from app.core.limits import UploadSizeLimitMiddleware
@@ -40,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(bills.router)
+    app.include_router(pages.router)
 
     return app
 

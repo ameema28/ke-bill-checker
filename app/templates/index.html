@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  The one page of F1: upload a bill and see whether it was accepted.
+  Every legal sentence here is copied from docs/LEGAL_TEXT.md; change it there first.
+-->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KE Bill Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+    .banner { background: #fff4ce; border: 1px solid #d9b500; padding: 0.5rem 0.75rem; }
+    form { margin: 1.5rem 0; }
+    #result { font-weight: bold; }
+    footer { border-top: 1px solid #ccc; font-size: 0.9rem; color: #444; }
+  </style>
+</head>
+<body>
+  <h1>KE Bill Checker</h1>
+  <p><strong>Unofficial — not affiliated with K-Electric</strong></p>
+  <p class="banner">Unofficial tool — not affiliated with K-Electric. Information only, not financial or legal advice.</p>
+  <p class="banner">Test version: your file is only checked for type and size. It is not sent to any AI service yet.</p>
+
+  <section>
+    <h2>Privacy</h2>
+    <p><strong>Your bill stays private.</strong></p>
+    <ul>
+      <li>Before uploading, cover your name, address, account number and CNIC (if shown).</li>
+      <li>Your file is sent to an AI service (Google Gemini, or Anthropic Claude if Gemini is down) only to read the numbers. That service's own data policy applies (link in the README).</li>
+      <li>We do not save your bill photo or PDF. It is deleted from memory as soon as it is read.</li>
+      <li>We keep a small technical log (time, which AI service, how long it took, cost, success/failure). It never contains numbers or text from your bill.</li>
+      <li>Please don't upload anyone else's bill without their permission.</li>
+    </ul>
+  </section>
+
+  <form id="upload-form" action="/api/v1/bills/upload" method="post" enctype="multipart/form-data">
+    <label for="file">Your bill (JPEG or PNG photo, or PDF, up to 5 MB)</label><br>
+    <!-- "accept" only helps the file picker. The server decides the real type. -->
+    <input type="file" id="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required>
+    <button type="submit">Upload</button>
+  </form>
+  <!-- aria-live makes screen readers announce the result when it appears. -->
+  <p id="result" aria-live="polite"></p>
+
+  <footer>
+    <p>This report checks the arithmetic on your bill and compares the main rates with the official tariff we have loaded. It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread). For an official answer, contact K-Electric (118) or NEPRA.</p>
+  </footer>
+
+  <script>
+    const form = document.getElementById("upload-form");
+    const result = document.getElementById("result");
+
+    form.addEventListener("submit", async function (event) {
+      // Stop the browser from leaving the page to show raw JSON.
+      event.preventDefault();
+      result.textContent = "Checking your file...";
+
+      try {
+        const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+        const reply = await response.json();
+
+        // textContent (not innerHTML) shows text as text, never as HTML.
+        if (response.ok) {
+          const kilobytes = Math.ceil(reply.size_bytes / 1024);
+          result.textContent = "File accepted: " + reply.file_type.toUpperCase() + ", about " + kilobytes + " KB.";
+        } else {
+          result.textContent = reply.error.message;
+        }
+      } catch (error) {
+        // No readable reply: the connection dropped, which can happen when the
+        // server refuses a very large file before it has finished arriving.
+        result.textContent = "The upload did not go through. Check your connection and that the file is under 5 MB.";
+      }
+    });
+  </script>
+</body>
+</html>
