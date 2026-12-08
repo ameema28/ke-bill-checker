@@ -25,6 +25,7 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 
 ## ADR-005 Golden set v1 — 21 Nov 2026, fixed 8 Dec 2026 — Accepted
 - **Decision:** 30 synthetic cases (15 dev / 15 held-out), written before any measurement. 8 Dec pre-measurement fix (allowed because nothing was measured): sources, rules_as_of, changelog, realistic ToU rows for dev-12/ho-12, applied by `tools/fix_golden_v1.py`, new SHA-256 in `eval/FROZEN.sha256`. Commit after the LPS check.
+- **8 Dec 2026, fix 2 (LPS base):** 3 real Oct-26 bills showed LPS 5% = 5% of "Electricity Charges" (before taxes), not of the after-tax total. Fixed by `tools/fix_golden_v1_lps.py` before any measurement; dev-08/ho-08 keep their injected errors. Final v1 SHA-256: `2054c5c31ac5a70c5df8450500eee2d2a74d5a860f67b69d886eb0e4fcb7030f`.
 - **Rule from now on:** never edit v1 after commit; changes go to v2 with a changelog; v1 results stay reported. Held-out is run once per version, labelled.
 
 ## ADR-006 Focus: Development — 8 Dec 2026 — Accepted (supersedes QA focus in PROPOSAL)

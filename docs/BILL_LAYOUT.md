@@ -67,7 +67,7 @@ Only the current reading_date is shown. Previous reading date only from last mon
 | A2 | each row units × rate = amount (±Rs 1) | calc rows | Can't check per row |
 | A3 | UQA units sum = total units | UQA rows, units | Can't check |
 | A4 | rows sum to Electricity Charges; taxes sum to Taxes and Duties; total; payable | calc rows, subtotals | Can't check |
-| A5 | LPS 5%/10% arithmetic (base: Electricity Charges for current month — CONFIRM on a real bill) | payable, LPS lines | Can't check |
+| A5 | LPS 5%/10% = 5%/10% of "Electricity Charges" (subtotal before taxes), ±Rs 1; payable with LPS = payable within due date + LPS (confirmed on 3 real Oct-26 bills, 8 Dec 2026) | payable, LPS lines | Can't check |
 | R1 | variable rate matches official tariff for category + units + bill month | units, rate, label, bill_month | Can't check "rate rules not loaded" |
 | R2 | fixed Rs/kW matches tariff slab | sanctioned load, fixed row | Can't check |
 | P1 | protected status vs last 6 months (user-confirmed) | history, label | stretch; needs official wording first |
