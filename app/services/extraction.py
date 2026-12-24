@@ -24,7 +24,14 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.schemas import DocumentType, ExtractionResult
+from app.schemas import (
+    BillRecord,
+    ChargeRow,
+    DocumentType,
+    ExtractionResult,
+    MeterRow,
+    UsageMonth,
+)
 from app.services.costs import cost_usd, has_price
 from app.services.prompt import USER_TYPED_FIELDS
 from app.services.providers.base import (
@@ -134,14 +141,53 @@ def strip_code_fence(text: str) -> str:
     return text.strip()
 
 
+# Every field name our schema has. A path part not in this set is shown as "?",
+# so nothing the AI invented can reach the log, even by a route we didn't foresee.
+SCHEMA_FIELD_NAMES = frozenset(
+    name
+    for model in (ExtractionResult, BillRecord, MeterRow, UsageMonth, ChargeRow)
+    for name in model.model_fields
+)
+MAX_LOGGED_ERRORS = 5  # a badly broken reply can have dozens; the first few are enough
+
+
+def describe_validation_error(error: ValidationError) -> str:
+    """Which fields failed, and how: safe to log, because it holds no values.
+
+    Uses only Pydantic's location (field names and list positions) and its
+    fixed error type. Never the message or the input: those repeat bill values.
+    An unknown extra field is logged only as "extra_forbidden", without its
+    name: the name itself could be personal (e.g. "Ali Khan").
+
+    Examples:
+        bill_month "September" -> "fields=bill.bill_month:string_pattern_mismatch"
+        extra key "name"       -> "fields=extra_forbidden"
+        7 problems             -> "fields=<first 5>,+2_more"
+    """
+    parts = []
+    for item in error.errors(include_url=False, include_context=False, include_input=False):
+        if item["type"] == "extra_forbidden":
+            parts.append("extra_forbidden")
+            continue
+        path = ".".join(
+            str(part) if isinstance(part, int) or part in SCHEMA_FIELD_NAMES else "?"
+            for part in item["loc"]
+        )
+        parts.append(f"{path}:{item['type']}")
+    shown = parts[:MAX_LOGGED_ERRORS]
+    if len(parts) > MAX_LOGGED_ERRORS:
+        shown.append(f"+{len(parts) - MAX_LOGGED_ERRORS}_more")
+    return "fields=" + ",".join(shown)
+
+
 def parse_reply(text: str) -> ExtractionResult:
     """Check the AI's text against our schema. Raise ProviderFailure if it fails.
 
     - previous_reading_date is dropped: the user types it, the AI never fills it.
     - Not a KE bill -> bill is null, whatever the AI sent.
     - A KE bill without its figures is not a usable answer.
-    The error detail is only the error's class name: a Pydantic message would
-    repeat bill values.
+    A schema failure is described by field path and error type only
+    (describe_validation_error): a Pydantic message would repeat bill values.
     """
     try:
         raw = json.loads(strip_code_fence(text))
@@ -155,8 +201,10 @@ def parse_reply(text: str) -> ExtractionResult:
             bill.pop(field, None)
     try:
         result = ExtractionResult.model_validate(raw)
-    except ValidationError:
-        raise ProviderFailure("invalid_output", "error=ValidationError") from None
+    except ValidationError as error:
+        raise ProviderFailure(
+            "invalid_output", f"error=ValidationError {describe_validation_error(error)}"
+        ) from None
 
     if result.document_type != DocumentType.KE_BILL:
         return result.model_copy(update={"bill": None})

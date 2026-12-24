@@ -420,6 +420,69 @@ def test_reply_failing_the_schema_is_invalid_output(text):
     assert caught.value.outcome == "invalid_output"
 
 
+def failure_detail(raw: dict) -> str:
+    with pytest.raises(ProviderFailure) as caught:
+        parse_reply(json.dumps(raw))
+    return caught.value.detail
+
+
+def test_schema_failure_names_the_field_and_error_type_but_not_the_value():
+    raw = json.loads(ke_bill_reply())
+    raw["bill"]["bill_month"] = "SECRET-MONTH-99"
+
+    detail = failure_detail(raw)
+
+    assert detail == "error=ValidationError fields=bill.bill_month:string_pattern_mismatch"
+    assert "SECRET-MONTH-99" not in detail
+
+
+def test_list_positions_are_part_of_the_path():
+    raw = json.loads(ke_bill_reply())
+    raw["bill"]["charge_rows"][1]["amount"] = "PRIVATE-AMOUNT"
+
+    assert failure_detail(raw).endswith("fields=bill.charge_rows.1.amount:float_parsing")
+
+
+def test_unknown_extra_field_is_logged_without_its_name_or_value():
+    raw = json.loads(ke_bill_reply())
+    raw["bill"]["Ali_Khan_CNIC"] = "42101-1234567-1"
+
+    detail = failure_detail(raw)
+
+    assert detail.endswith("fields=extra_forbidden")
+    assert "Ali_Khan" not in detail
+    assert "42101" not in detail
+
+
+def test_only_the_first_five_problems_are_listed():
+    raw = json.loads(ke_bill_reply())
+    for field in ("issue_date", "due_date", "reading_date", "sanctioned_load_kw",
+                  "connected_load_kw", "opening_balance", "previous_dues"):
+        raw["bill"][field] = "PRIVATE"
+
+    detail = failure_detail(raw)
+
+    assert detail.count(":") == 5
+    assert detail.endswith(",+2_more")
+    assert "PRIVATE" not in detail
+
+
+def test_schema_failure_log_line_holds_no_value_or_unknown_name(caplog):
+    caplog.set_level(logging.DEBUG)
+    clock = FakeClock()
+    raw = json.loads(ke_bill_reply())
+    raw["bill"]["due_date"] = "PRIVATE-DATE-777"
+    raw["bill"]["consumer_no_LP123456"] = "LP123456"
+    broken = json.dumps(raw)
+    gemini, claude = chain(clock, [Ok(text=broken), Ok(text=broken)])
+
+    expect_error([gemini, claude], clock)
+
+    assert "fields=bill.due_date:date_from_datetime_parsing,extra_forbidden" in caplog.text
+    assert "PRIVATE-DATE-777" not in caplog.text
+    assert "LP123456" not in caplog.text
+
+
 def test_code_fence_is_removed():
     assert strip_code_fence('```json\n{"a": 1}\n```') == '{"a": 1}'
     assert strip_code_fence('{"a": 1}') == '{"a": 1}'
