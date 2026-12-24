@@ -108,3 +108,9 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   - Vercel keeps its own platform request logs (IP, path, time). We cannot switch them off; our own log line still has no IP, file name or bill content.
   - **The trainer's "Hugging Face Space" requirement is replaced by Vercel.** Amy tells the trainer.
   - Known local issue (24 Dec 2026): on Amy's Windows PC, Application Control blocks the DLL inside `psycopg-binary`. One driver test skips there and runs in CI. Running `alembic upgrade head` from that PC needs a workaround before M2, such as installing PostgreSQL's signed libpq or running Alembic in a Linux container.
+- **Verified live 24 Dec 2026** at https://ke-bill-checker.vercel.app (full table: docs/DEPLOY.md):
+  - `/health` returned 200 with version 0.3.0. `X-Vercel-Id` was `bom1::sin1`: edge in Mumbai, function in Singapore, as set in `vercel.json`.
+  - Uploads worked through both the API and the page: `dev-01.png` accepted, a fake `.jpg` gave 415, and a 4.2 MB file gave our 413 `file_too_large`.
+  - A 6 MB file got Vercel's own 413, plain text `Request Entity Too Large / FUNCTION_PAYLOAD_TOO_LARGE`, not our JSON shape. This is the expected difference noted above.
+  - **The 411 risk is closed.** Uploads succeed, so Vercel forwards `Content-Length` to the app and the gate does not reject every request.
+  - Still not measured: the chunked upload with no `Content-Length`, the cold-start time, and the Vercel log check for file names.
