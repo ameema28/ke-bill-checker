@@ -42,8 +42,9 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 
 ## ADR-009 LLM providers — 8 Dec 2026 — Accepted (supersedes Groq fallback in Chat 2)
 - **Decision:** Gemini (trainer's key) primary, Claude (trainer's key, $50 cap, course/final project only) fallback, both behind one `extract_bill()` function. Log provider, latency, tokens and cost per call; daily cap; demo password/rate limit. One comparison run on the dev set (accuracy, latency, cost).
-- **Open:** trainer's OK for the Claude key on a public link with a daily cap.
+- **Open (closed 24 Dec 2026, see below):** trainer's OK for the Claude key on a public link with a daily cap.
 - **Updated by ADR-018 (24 Dec 2026):** the function is `extract()` in `app/services/extraction.py`. Models are settings: `GEMINI_MODEL=gemini-3.8-flash`, `CLAUDE_MODEL=claude-haiku-5-5`. Gemini goes live first; `ANTHROPIC_API_KEY` is added later, after the trainer's OK (still open). A provider without a key is skipped.
+- **Closed 24 Dec 2026:** the trainer agreed to the Claude key on the public link, with the daily cap (`DAILY_COST_CAP_USD`) and the per-minute limit in place. `ANTHROPIC_API_KEY` is set on Vercel Production with the other F2 variables (docs/DEPLOY.md section 4).
 
 ## ADR-010 Small database — 8 Dec 2026 — Accepted (engine confirmed in F2)
 - **Decision:** two tables only: `request_log` (time, provider, latency, tokens, cost, outcome — no bill data) and `tariff_versions` (indexed by effective date). SQLAlchemy + Alembic. Tariffs load from YAML at start-up because HF disk resets. Likely engine: SQLite (free, no server); revisit if logs must survive restarts.
@@ -142,7 +143,7 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
      | `blocked` | prompt `block_reason`, finish `SAFETY`/`PROHIBITED_CONTENT`/`BLOCKLIST`/`SPII`/`RECITATION` | `stop_reason == "refusal"` | no, next provider |
 
      Invalid Gemini key: Google's error table says 401 (`authentication`), but its troubleshooting page says 400 or 403 can also "indicate issues like invalid API keys". So both are treated as `auth_error`, and the log line says `key_problem=yes`. Only the outcome, HTTP code, finish reason or exception class name are ever logged, never the error text (a Pydantic error repeats the bill values). A schema failure also logs which fields failed and Pydantic's error type, e.g. `fields=bill.bill_month:string_pattern_mismatch` (at most 5), never a value; an unknown extra field appears only as `extra_forbidden`, because its name could itself be personal (added in slice B).
-  6. **Time budget.** Each try is limited by `asyncio.timeout(min(20 s, time left))`. The SDK timeout is set 2 s higher as a backup, so ours fires first. The whole chain has 60 s. No try starts with less than 10 s left. Vercel Hobby allows 300 s; `maxDuration` is set to 90 s (slice C).
+  6. **Time budget.** Each try is limited by `asyncio.timeout(min(20 s, time left))`. The SDK timeout is set 2 s higher as a backup, so ours fires first. The whole chain has 60 s. No try starts with less than 10 s left. Vercel Hobby allows 300 s; `maxDuration` is set to 90 s (slice C, done 25 Dec 2026; a test keeps it above the 60 s budget). The 60 s does not include the upload, the PDF page count, or the database connect and `finish` around the last try, which is why the limit is 90 s and not 60 s. If Vercel still cuts a request, its 504 is not our JSON, and the page shows "took too long".
   7. **Reserve before calling.** Under concurrency, check-then-insert lets everyone through: tested on Postgres 16, 50 simultaneous requests all passed a limit of 10. So:
      - Every try (retries too) first calls `reserve(provider, model)`: one short transaction that takes `pg_advisory_xact_lock(<fixed key>)`, checks today's cost against the cap and the per-minute count, inserts a row with outcome `started`, and commits.
      - After the call, `finish(row_id, …)` updates that row with outcome, latency, tokens and cost.
@@ -167,3 +168,8 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   - Logged costs use paid-tier prices; on a free-tier key they are overstated.
   - One read costs at most about $0.04 per Gemini try now ($0.075 from 1 Jan 2027) with 8,000 output tokens; to be confirmed with `tools/try_extract.py`.
   - The AI provider receives the whole image, including any personal details printed on it (privacy text F2, docs/LEGAL_TEXT.md).
+  - Gemini's terms (checked 25 Dec 2026, aistudio.google.com/docs/terms) differ by account type. On **unpaid** use, Google may use what is sent to improve its products, human reviewers may read it, and Google asks people not to send personal information. On **paid** use (a Cloud project with billing) it does not use it for that. Which kind the trainer's key is must be confirmed. The README states both cases, and the page asks users to black out personal details.
+- **Slice C, route and page (25 Dec 2026):**
+  - `POST /api/v1/bills/extract` runs every free check first, in this order: the size gate (middleware, both bill paths), the real size, the type, then the PDF page count in a worker thread. Only then does it call `extract()`.
+  - Providers and the log store are FastAPI dependencies (`get_providers`, `get_log_store`), so tests use `dependency_overrides` with fakes. `PostgresLogStore` is imported inside its dependency, so importing `app.main` loads no SQLAlchemy.
+  - The page's button is disabled while waiting, so a double click makes one paid call. Values are added with `createElement` + `textContent` only.
