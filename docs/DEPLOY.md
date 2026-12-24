@@ -54,7 +54,8 @@ After the first deploy:
     contains `-pooler`.
   - `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`.
 - Never put a value in git, `vercel.json`, the Dockerfile or the CI file. `.env.example` lists the names
-  with placeholders only.
+  with placeholders only. The one exception is the CI test database's password (`ci-throwaway-password`):
+  that Postgres exists only inside one CI job, on localhost, and holds no real data.
 - `DATABASE_URL_UNPOOLED` (Neon's direct host) is only for migrations from your laptop (section 6). It is
   not set on Vercel.
 
@@ -113,20 +114,49 @@ Files between 4 MB and 4.5 MB reach our gate and get our JSON 413 (check 5). The
 Migrations run **from your laptop**, never when the app starts. On Vercel they would run again on every
 cold start, several at the same time.
 
+| Revision | What it does |
+|---|---|
+| `0001` | Empty baseline. Only creates Alembic's own `alembic_version` table. |
+| `0002` | Creates `request_log` (one row per AI try) and its index `ix_request_log_created_at`. |
+
+**Why through Docker.** On a Windows PC with Application Control, the DLL inside `psycopg-binary` is blocked,
+so Alembic cannot connect from Windows itself. Inside a Linux container (`python:3.12-slim`, the same Python as
+Vercel) psycopg loads normally. The repository is mounted **read-only** (`:ro`), so the container cannot change
+your files, and `--rm` deletes the container afterwards.
+
+**Where the password comes from.** `migrations/env.py` reads `DATABASE_URL_UNPOOLED` from the `.env` file in
+the mounted folder. The password is therefore never typed in the command and never lands in your shell
+history. (`.dockerignore` keeps `.env` out of *built images*; a bind mount like this one shows the folder as it
+is, but only to this short-lived local container.)
+
+Run these in PowerShell from the repository folder, with Docker Desktop running. The first run downloads the
+packages (a few minutes on a slow connection; `PIP_DEFAULT_TIMEOUT=120` stops pip from giving up early).
+
+### 6a. Dry run: print the SQL, touch no database
+
+Needs no `.env`, no connection string and no password: offline mode only needs the SQL dialect.
+
+```powershell
+docker run --rm -v "${PWD}:/repo:ro" -w /repo -e PYTHONDONTWRITEBYTECODE=1 -e PIP_ROOT_USER_ACTION=ignore -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PIP_DEFAULT_TIMEOUT=120 python:3.12-slim sh -c "pip install -q -r requirements-dev.txt && alembic upgrade head --sql"
+```
+
+Check the output: `CREATE TABLE request_log (...)`, `CREATE INDEX ix_request_log_created_at`, and
+`UPDATE alembic_version SET version_num='0002'`.
+
+### 6b. Apply the migrations to Neon
+
 1. In your local `.env` (git-ignored), set `DATABASE_URL_UNPOOLED` to Neon's **direct** connection string
    (host without `-pooler`). If it is missing, Alembic falls back to `DATABASE_URL`.
 2. Run:
 
 ```powershell
-alembic upgrade head      # apply all migrations
-alembic current           # show which revision the database is at
+docker run --rm -v "${PWD}:/repo:ro" -w /repo -e PYTHONDONTWRITEBYTECODE=1 -e PIP_ROOT_USER_ACTION=ignore -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PIP_DEFAULT_TIMEOUT=120 python:3.12-slim sh -c "pip install -q -r requirements-dev.txt && alembic upgrade head && alembic current"
 ```
 
-Revision `0001` is empty. It only creates Alembic's own `alembic_version` table.
+`alembic current` should print `0002 (head)`.
 
-Known issue on Windows with Application Control: the DLL inside `psycopg-binary` may be blocked, and then
-Alembic cannot connect from that PC. A workaround is needed before M2, for example installing PostgreSQL's
-client library (libpq) or running Alembic in a Linux container.
+Never run `alembic downgrade` on Neon unless you mean it: downgrading below `0002` deletes the request log
+and with it today's spending record. Downgrades are tested on the throwaway CI database instead.
 
 ## 7. Logs
 

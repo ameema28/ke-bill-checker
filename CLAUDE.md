@@ -60,12 +60,18 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   questions at the end of every task.
 
 ## Current status (24 Dec 2026)
-Scaffold + synthetic image generator done. F1 (app, upload, Docker, CI, docs) merged into main.
-M1 (Python 3.12, Vercel, 4 MB limit, Neon/Alembic scaffolding) is on feat/m1-vercel: 100 tests
-collected (99 pass on Amy's PC; 1 psycopg-driver test skips there because Windows Application
-Control blocks the psycopg-binary DLL, and it runs in CI). After merge I push to GitHub and import
-the repo in Vercel (docs/DEPLOY.md); AC11 and AC12 can only be checked then.
-Open before M2: Alembic from the laptop needs a psycopg workaround (ADR-017).
+F1 and M1 are merged and live on Vercel (https://ke-bill-checker.vercel.app; live checks in
+docs/DEPLOY.md section 5, three still unmeasured).
+M2 (F2 extraction, ADR-018) is on feat/m2-extraction:
+- Slice A done and reviewed: Gemini/Claude adapters, extraction chain, prices, LogStore contract
+  with InMemoryLogStore, PDF page check, tools/try_extract.py.
+- Slice B in progress: request_log table (migration 0002), PostgresLogStore (advisory lock,
+  reserve/finish), Postgres tests in tests/postgres (marker "postgres"; they skip on Amy's PC,
+  where Windows Application Control blocks the psycopg DLL, and must pass in CI against a
+  postgres:17 service). Not yet wired to a route, not yet migrated on Neon.
+- Slice C next: upload route + page, Vercel maxDuration, Neon migration.
+Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
+blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
 was rewritten to remove them before the first push (ADR-015).
 Golden set v1 is committed and frozen (fixes recorded in ADR-005).
