@@ -74,14 +74,39 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 | 8 | Wait more than 15 minutes, then `curl.exe -o NUL -s -w "%{time_total}" https://<URL>/health` | note the cold-start time |
 | 9 | Vercel → Project → **Logs** | our lines contain only `request_id`, method, path, status, `latency_ms`, `size_bytes`, `file_type`; searching for the uploaded file name finds nothing |
 
-Results (fill in after the first deploy):
+### Live check results (24 Dec 2026)
 
-- Check 6, Vercel's exact reply: _to fill in_
-- Check 7, result: _to fill in_
-- Check 8, cold start: _to fill in_
+Live URL: https://ke-bill-checker.vercel.app. Numbers refer to the table above.
 
-Then, in `README.md`, replace `LIVE_LINK_HERE` and `CI_BADGE_HERE`, and change the F1 status to "deployed".
-CI badge: `![CI](https://github.com/<GITHUB_USER>/ke-bill-checker/actions/workflows/ci.yml/badge.svg)`
+| # | Check | Result |
+|---|---|---|
+| 1 | `/health` | 200 `{"status":"ok","version":"0.3.0"}`; `X-Vercel-Id: bom1::sin1` |
+| 2 | Page `/` in a browser | renders with the banner, the privacy note and "up to 4 MB"; uploading `dev-01.png` in the browser showed "File accepted: PNG, about 186 KB" |
+| 3 | Upload `dev-01.png` through the API | 200, accepted |
+| 4 | Fake `.jpg` (text inside) | 415 `unsupported_type` |
+| 5 | 4.2 MB file | 413 `file_too_large`, **our** JSON shape |
+| 6 | 6 MB file | 413 from **Vercel**, plain text (see below) |
+| 7 | Chunked upload, no Content-Length | not yet measured |
+| 8 | Cold-start time | not yet measured |
+| 9 | Vercel logs contain no file name or bill content | not yet measured |
+
+What the results show:
+
+- **`X-Vercel-Id: bom1::sin1`**: the first part is the edge location that received the request (Mumbai); the
+  second is the region where the function ran (Singapore, from `vercel.json`).
+- **Uploads work**, so Vercel forwards the `Content-Length` header to the app. The feared 411 on every upload
+  (ADR-017, risks) did not happen.
+
+**Known difference: Vercel's own 413.** A body above Vercel's 4.5 MB limit is refused by Vercel before our
+code runs. The reply is plain text, not our JSON error shape:
+
+```
+Request Entity Too Large
+FUNCTION_PAYLOAD_TOO_LARGE
+```
+
+Files between 4 MB and 4.5 MB reach our gate and get our JSON 413 (check 5). The page copes with both
+(`app/templates/index.html` shows "The file is too large" when a 413 reply is not JSON).
 
 ## 6. Database migrations (from M2)
 
