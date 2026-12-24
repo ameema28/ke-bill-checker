@@ -12,11 +12,19 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartParser
 
 from app.core.config import Settings
-from app.core.limits import UPLOAD_PATH, UploadSizeLimitMiddleware
+from app.core.limits import (
+    MULTIPART_OVERHEAD_BYTES,
+    UPLOAD_PATH,
+    UploadSizeLimitMiddleware,
+)
 from app.main import create_app
 from app.services import upload
 
-MAX_BYTES = 5_242_880
+MAX_BYTES = 4 * 1024 * 1024  # 4 MB, the app's default limit
+
+# Vercel refuses request bodies over 4.5 MB with its own reply. Taken as
+# decimal megabytes, the stricter of the two ways to read "4.5 MB".
+VERCEL_BODY_LIMIT_BYTES = 4_500_000
 
 # Tiny stand-ins: only the first bytes matter, so no real images are needed.
 JPEG_BYTES = b"\xff\xd8\xff\xe0 pretend photo"
@@ -58,7 +66,18 @@ def test_health_returns_ok_and_version(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.2.0"}
+    assert response.json() == {"status": "ok", "version": "0.3.0"}
+
+
+def test_health_works_without_database_url():
+    # /health must never depend on the database: a sleeping Neon database
+    # or a missing setting must not make the app look broken.
+    client = TestClient(create_app(Settings(DATABASE_URL=None)))
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
 
 
 def test_home_page_has_form_and_legal_text(client):
@@ -78,6 +97,9 @@ def test_home_page_has_form_and_legal_text(client):
     assert "Google Gemini" not in page  # arrives with extraction (F2)
     assert "This report checks" not in page  # arrives with the report (F4)
     assert "{rules_as_of}" not in page  # no unfilled placeholder
+    # The page states the limit the server really enforces.
+    assert "up to 4 MB" in page
+    assert "5 MB" not in page
 
 
 # --- AC3: accepted files ---
@@ -106,10 +128,21 @@ def test_empty_file_returns_400(client):
     assert_error(upload_file(client, b""), 400, "empty_file")
 
 
-def test_file_one_byte_over_5_mb_returns_413(client):
+def test_file_one_byte_over_the_limit_returns_413(client):
     # Small enough overall to pass the Content-Length gate, so this proves the
     # second guard inside the endpoint.
-    assert_error(upload_file(client, b"x" * (MAX_BYTES + 1)), 413, "file_too_large")
+    response = upload_file(client, b"x" * (MAX_BYTES + 1))
+
+    assert_error(response, 413, "file_too_large")
+    assert "4 MB" in response.json()["error"]["message"]
+
+
+def test_upload_gate_stays_below_vercel_body_limit():
+    # If our gate allowed more than Vercel accepts, a big upload would get
+    # Vercel's own reply (not our JSON shape) instead of our clear message.
+    largest_request_we_accept = Settings().MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
+
+    assert largest_request_we_accept < VERCEL_BODY_LIMIT_BYTES
 
 
 def test_oversized_content_length_returns_413_without_reading_body():
@@ -138,6 +171,7 @@ def test_oversized_content_length_returns_413_without_reading_body():
 
     assert sent_messages[0]["status"] == 413
     assert b'"file_too_large"' in sent_messages[1]["body"]
+    assert b"The limit is 4 MB." in sent_messages[1]["body"]
 
 
 def test_oversized_upload_through_the_whole_app_returns_413(client):

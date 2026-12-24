@@ -4,9 +4,10 @@
 import pytest
 
 from app.core.errors import AppError
+from app.core.limits import megabytes, too_large_message
 from app.services.upload import check_size, detect_file_type
 
-MAX_BYTES = 5_242_880
+MAX_BYTES = 4 * 1024 * 1024  # 4 MB, the app's default limit
 
 
 @pytest.mark.parametrize(
@@ -45,3 +46,18 @@ def test_file_one_byte_over_the_limit_is_refused():
 
     assert caught.value.code == "file_too_large"
     assert caught.value.status_code == 413
+    assert caught.value.message == "The file is too large. The limit is 4 MB."
+
+
+@pytest.mark.parametrize(
+    "size_bytes, expected",
+    [(4 * 1024 * 1024, "4"), (1_572_864, "1.5"), (8 * 1024 * 1024, "8")],
+    ids=["4mb", "1.5mb", "8mb"],
+)
+def test_megabytes_reads_naturally(size_bytes, expected):
+    assert megabytes(size_bytes) == expected
+
+
+def test_too_large_message_follows_the_limit():
+    # If the limit changes, the message changes with it: no stale "5 MB".
+    assert too_large_message(8 * 1024 * 1024) == "The file is too large. The limit is 8 MB."

@@ -12,10 +12,13 @@ Unofficial — not affiliated with K-Electric. Information only, not financial o
 - Please don't upload anyone else's bill without their permission.
 
 ## From F2 (extraction) — not shown yet
+Goes on the page in the same change that switches on extraction, not before (the page only says what is true today). Updated 24 Dec 2026.
+
 **Your bill stays private.**
-- Before uploading, cover your name, address, account number and CNIC (if shown).
-- Your file is sent to an AI service (Google Gemini, or Anthropic Claude if Gemini is down) only to read the numbers. That service's own data policy applies (link in the README).
-- We do not save your bill photo or PDF. It is deleted from memory as soon as it is read.
+- To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if Gemini is down. That includes anything printed on it, such as your name and account number. That service's own data policy applies (link in the README).
+- So please black out your name, address, account number and CNIC (if shown) before uploading.
+- We never extract, store or log personal details. We only read the billing figures (units, charges, taxes, dates).
+- We do not save your bill photo or PDF. It stays in memory and is dropped as soon as it has been read.
 - We keep a small technical log (time, which AI service, how long it took, cost, success/failure). It never contains numbers or text from your bill.
 - Please don't upload anyone else's bill without their permission.
 

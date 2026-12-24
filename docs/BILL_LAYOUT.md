@@ -8,7 +8,7 @@ Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 N
 - Tariff numbers below are HINTS, not facts. Rates are coded ONLY from the official source listed in tariffs/SOURCES.md, with "rules as of" and effective dates.
 
 ## Input
-- Accepted: JPEG, PNG (phone photo or screenshot) and PDF (KE e-bill), max 5 MB, checked by file signature.
+- Accepted: JPEG, PNG (phone photo or screenshot) and PDF (KE e-bill), max 4 MB (below Vercel's 4.5 MB body limit, ADR-017), checked by file signature.
 - Not accepted (F1): HEIC, GIF, WebP, Word files → "Please upload a JPEG/PNG photo or the PDF bill".
 - PDF: first page = bill front; back page optional. Multi-bill PDFs not supported.
 - Files are processed in memory and never stored.

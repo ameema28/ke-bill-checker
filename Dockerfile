@@ -1,13 +1,14 @@
-# Image for the Hugging Face Docker Space (and for running the app locally).
-# No secrets belong here: keys will come from the host as environment variables.
+# Image for running the app locally and for the CI smoke test.
+# Production runs on Vercel, which does not use this file (ADR-017).
+# No secrets belong here: keys come from the environment.
 
-# Same Python version as development and CI; "slim" leaves out build tools we don't need.
-FROM python:3.11-slim
+# Same Python version as Vercel, development and CI; "slim" leaves out build tools we don't need.
+FROM python:3.12-slim
 
 # Print logs at once, write no .pyc files, keep no pip download cache, skip pip's update check.
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Hugging Face runs containers as user id 1000, so create exactly that user.
+# A normal (non-root) user with id 1000; CI checks this id.
 RUN useradd -m -u 1000 user
 
 # From here on nothing runs as root, so a bug in the app cannot change the system.
@@ -31,7 +32,7 @@ COPY --chown=user app ./app
 # Tariff files that the rate checks will read (F4).
 COPY --chown=user tariffs ./tariffs
 
-# Documents the port the app listens on; it matches app_port in README.md.
+# Documents the port the app listens on (kept from the first hosting plan; any free port works).
 EXPOSE 7860
 
 # 0.0.0.0 accepts connections from outside the container.
