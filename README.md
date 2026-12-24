@@ -2,8 +2,8 @@
 
 **Unofficial — not affiliated with K-Electric.** Information only, not financial or legal advice.
 
-- Live app: LIVE_LINK_HERE
-- CI status: CI_BADGE_HERE
+- Live app: https://ke-bill-checker.vercel.app (free hosting: the first visit after a quiet spell can be slow)
+- CI status: [![CI](https://github.com/ameema28/ke-bill-checker/actions/workflows/ci.yml/badge.svg)](https://github.com/ameema28/ke-bill-checker/actions/workflows/ci.yml)
 
 Deployed on Vercel; Docker is for local runs and CI.
 
@@ -19,7 +19,7 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
 
 | Feature | What it adds | Status |
 |---|---|---|
-| F1 | Web app, health check, upload checks, Docker, CI, deployment | built; deployment in progress |
+| F1 | Web app, health check, upload checks, Docker, CI, deployment | deployed (24 Dec 2026) |
 | F2 | AI reads the numbers (Gemini, with Claude as fallback), cost log and daily cap | planned (database scaffolding ready) |
 | F3 | Correction form, arithmetic checks, polite refusals | planned |
 | F4 | Official rate checks, expected vs charged, report | planned |
