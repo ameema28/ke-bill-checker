@@ -3,7 +3,7 @@
 User stories + acceptance criteria (AC). Each feature's AC are final when that feature starts; later ones are drafts.
 Format: "As a <who>, I want <what>, so that <why>." AC = testable Given/When/Then lines; each becomes at least one test.
 
-## F1 Skeleton, health check, upload, deploy — FINAL (8 Dec 2026)
+## F1 Skeleton, health check, upload, deploy — FINAL (8 Dec 2026; AC3, 5, 9, 11, 12, 15 updated 24 Dec 2026 for Vercel, ADR-017)
 **US-1.1** As a Karachi KE customer, I want to upload a photo or PDF of my bill and get an immediate, clear answer on whether the file was accepted, so I know I can continue or what to fix.
 **US-1.2** As the developer, I want a health endpoint and a public deployed version from day one, so there is always a working app to show.
 **US-1.3** As an examiner or recruiter, I want a public GitHub repo with a clear README, passing CI and no private notes or secrets in its history, so I can trust and run the project.
@@ -13,19 +13,19 @@ Format: "As a <who>, I want <what>, so that <why>." AC = testable Given/When/The
 |---|---|---|
 | 1 | GET `/health` returns 200 `{"status":"ok","version":"<x>"}` | integration |
 | 2 | GET `/` returns 200 HTML with an upload form, the privacy note, the disclaimer and "Unofficial — not affiliated with K-Electric" | integration |
-| 3 | POST `/api/v1/bills/upload` with a valid JPEG, PNG or PDF ≤ 5 MB returns 200 `{"accepted":true,"file_type":"jpeg|png|pdf","size_bytes":n}` | unit + integration |
+| 3 | POST `/api/v1/bills/upload` with a valid JPEG, PNG or PDF ≤ 4 MB returns 200 `{"accepted":true,"file_type":"jpeg|png|pdf","size_bytes":n}` | unit + integration |
 | 4 | Empty file → 400, JSON error body `{"error":{"code":"empty_file","message":...}}` | unit + integration |
-| 5 | File > 5 MB → 413 `file_too_large`; a request whose Content-Length is over the limit gets 413 before the body is parsed; no Content-Length → 411 `length_required` | unit + integration |
+| 5 | File > 4 MB → 413 `file_too_large`; a request whose Content-Length is over the limit gets 413 before the body is parsed; no Content-Length → 411 `length_required`; the gate (4 MB + 64 KB) stays below Vercel's 4.5 MB body limit | unit + integration |
 | 6 | Wrong type (e.g. .txt, .gif, or a .txt renamed to .jpg) → 415 `unsupported_type`; type is decided by file signature, not name or Content-Type | unit + integration |
 | 7 | No file field → 422 (FastAPI validation), same JSON error shape | integration |
 | 8 | Any unexpected error → 500 with a generic message; no stack trace or file content in the response | integration |
-| 9 | Accepted uploads stay in memory (spool limit raised above 5 MB) and are never saved or logged; logs show only request id, size, type, status, latency | code review + test |
+| 9 | Accepted uploads stay in memory (spool limit raised above 4 MB) and are never saved or logged; logs show only request id, size, type, status, latency | code review + test |
 | 10 | `docker build` + `docker run -p 7860:7860` serves `/health` locally; the container runs as uid 1000 | manual + CI |
-| 11 | The Hugging Face Space is "Running"; `/health` on the public link returns version 0.2.0; `/` loads; no secrets in git | manual |
-| 12 | GitHub Actions runs on push and pull_request: job "tests" (pytest, Python 3.11) and job "docker" (build, run, curl `/health` = 200); both green on main | CI |
+| 11 | Vercel production deployment is live and `/health` works on the public link (version 0.3.0); `/` loads; no secrets in git | manual |
+| 12 | GitHub Actions runs on push and pull_request: job "tests" (pytest, Python 3.12) and job "docker" (build, run, curl `/health` = 200); both green on main | CI |
 | 13 | Private notes live in git-ignored `notes/` and appear in no commit of any branch; a verified backup bundle exists outside the repo | manual |
 | 14 | The page shows "not affiliated with K-Electric" exactly once and "not financial or legal advice"; the privacy bullets describe only the test version; no report-footer disclaimer | integration |
-| 15 | README: Hugging Face front matter, honest status, privacy, run steps, limitations, no invented numbers | review |
+| 15 | README: honest status, live link and CI badge, privacy, run steps, limitations, no invented numbers | review |
 
 ## F2 Extraction — DRAFT
 **US-2.1** As a customer, I want the app to read the numbers from my bill so I don't type them.
