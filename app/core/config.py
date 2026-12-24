@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     # A KE bill is one or two pages; more pages cost more and are not a bill.
     MAX_PDF_PAGES: int = 3
 
-    APP_VERSION: str = "0.3.0"  # shown by /health; 0.3.0 = first Vercel deployment
+    # Shown by /health. 0.3.0 = first Vercel deployment; 0.4.0 = AI reads the bill (F2).
+    APP_VERSION: str = "0.4.0"
     # 4 MB (4 * 1024 * 1024). Vercel refuses request bodies over 4.5 MB with its
     # own reply before our code runs; 4 MB + 64 KB multipart room stays below
     # that, so users get our clear message instead (ADR-017).
