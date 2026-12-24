@@ -1,18 +1,32 @@
 <!DOCTYPE html>
 <html lang="en">
 <!--
-  The one page of F1: upload a bill and see whether it was accepted.
+  The one page: upload a bill, the AI reads it, the figures are shown read-only.
   Every legal sentence here is copied from docs/LEGAL_TEXT.md; change it there first.
+  Values from the server are shown only with textContent (as text, never as HTML).
 -->
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KE Bill Checker</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+    body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
     .banner { background: #fff4ce; border: 1px solid #d9b500; padding: 0.5rem 0.75rem; }
     form { margin: 1.5rem 0; }
-    #result { font-weight: bold; }
+    input[type="file"] { max-width: 100%; margin: 0.5rem 0; }
+    /* Big enough to tap on a phone. */
+    button { font-size: 1rem; padding: 0.6rem 1.2rem; }
+    button:disabled { opacity: 0.6; }
+    #status { font-weight: bold; }
+    .notice { background: #e8f1ff; border: 1px solid #6c9bd2; padding: 0.5rem 0.75rem; }
+    /* A wide table scrolls sideways inside its box instead of stretching the page. */
+    .table-box { overflow-x: auto; margin-bottom: 1.5rem; }
+    table { border-collapse: collapse; width: 100%; }
+    caption { text-align: left; font-weight: bold; font-size: 1.1rem; padding: 0.25rem 0; }
+    th, td { border: 1px solid #ccc; padding: 0.3rem 0.5rem; text-align: left; vertical-align: top; }
+    th { background: #f4f4f4; }
+    td.missing { color: #666; font-style: italic; }
+    footer { margin-top: 2rem; font-size: 0.9rem; }
   </style>
 </head>
 <body>
@@ -23,41 +37,73 @@
     <h2>Privacy</h2>
     <p><strong>Your bill stays private.</strong></p>
     <ul>
-      <li>Before uploading, cover your name, address, account number and CNIC (if shown).</li>
-      <li>Test version: your file is only checked for type and size. It is not sent to any AI service.</li>
-      <li>Your file is not saved. It stays in memory and is dropped after the check.</li>
-      <li>Our log keeps only technical details (request id, file size, file type, status, time taken), never your file's name or contents.</li>
+      <li>To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if Gemini is down. That includes anything printed on it, such as your name and account number. That service's own data policy applies (link in the README).</li>
+      <li>So please black out your name, address, account number and CNIC (if shown) before uploading.</li>
+      <li>We never extract, store or log personal details. We only read the billing figures (units, charges, taxes, dates).</li>
+      <li>We do not save your bill photo or PDF. It stays in memory and is dropped as soon as it has been read.</li>
+      <li>We keep a small technical log (time, which AI service, how long it took, cost, success/failure). It never contains numbers or text from your bill.</li>
       <li>Please don't upload anyone else's bill without their permission.</li>
     </ul>
   </section>
 
-  <form id="upload-form" action="/api/v1/bills/upload" method="post" enctype="multipart/form-data">
+  <form id="upload-form" action="/api/v1/bills/extract" method="post" enctype="multipart/form-data">
     <label for="file">Your bill (JPEG or PNG photo, or PDF, up to {{ max_upload_mb }} MB)</label><br>
     <!-- "accept" only helps the file picker. The server decides the real type. -->
-    <input type="file" id="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required>
-    <button type="submit">Upload</button>
+    <input type="file" id="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required><br>
+    <button type="submit" id="read-button">Read my bill</button>
   </form>
-  <!-- aria-live makes screen readers announce the result when it appears. -->
-  <p id="result" aria-live="polite"></p>
+
+  <!-- aria-live makes screen readers announce the message when it changes. -->
+  <p id="status" aria-live="polite"></p>
+  <div id="result"></div>
+
+  <footer>
+    <a href="https://github.com/ameema28/ke-bill-checker#privacy-and-data-policy">README: privacy details and the AI services' data policies</a>
+  </footer>
 
   <script>
     const form = document.getElementById("upload-form");
-    const result = document.getElementById("result");
+    const button = document.getElementById("read-button");
+    const statusLine = document.getElementById("status");
+    const resultArea = document.getElementById("result");
     // Filled in by the server from the same setting it enforces.
     const maxUploadMb = "{{ max_upload_mb }}";
+
+    const WAITING = "Reading your bill... this can take up to a minute.";
+    const NOT_FOUND = "Not found on the bill";
+    const AI_NAMES = { gemini: "Google Gemini", claude: "Anthropic Claude" };
+
+    // Each reading is a paid AI call, so a second click while one is running
+    // must not start another. The button is disabled, and this flag also
+    // stops a second submit by the Enter key.
+    let busy = false;
 
     form.addEventListener("submit", async function (event) {
       // Stop the browser from leaving the page to show raw JSON.
       event.preventDefault();
-      result.textContent = "Checking your file...";
+      if (busy) {
+        return;
+      }
+      busy = true;
+      button.disabled = true;
+      resultArea.replaceChildren();
+      statusLine.textContent = WAITING;
+      try {
+        await readBill();
+      } finally {
+        busy = false;
+        button.disabled = false;
+      }
+    });
 
+    async function readBill() {
       let response;
       try {
         response = await fetch(form.action, { method: "POST", body: new FormData(form) });
       } catch (error) {
         // No reply at all: the connection dropped, which can happen when a
         // very large file is refused before it has finished arriving.
-        result.textContent = "The upload did not go through. Check your connection and that the file is under " + maxUploadMb + " MB.";
+        statusLine.textContent = "The upload did not go through. Check your connection and that the file is under " + maxUploadMb + " MB.";
         return;
       }
 
@@ -66,23 +112,199 @@
         reply = await response.json();
       } catch (error) {
         // A reply that is not our JSON comes from the hosting platform, not
-        // from our app: Vercel answers bodies above its own limit with a 413.
-        if (response.status === 413) {
-          result.textContent = "The file is too large. The limit is " + maxUploadMb + " MB.";
-        } else {
-          result.textContent = "Something went wrong. Please try again.";
-        }
+        // from our app: Vercel answers a body over its own limit with 413,
+        // and a request that ran too long with 504.
+        statusLine.textContent = messageForPlatformReply(response.status);
         return;
       }
 
-      // textContent (not innerHTML) shows text as text, never as HTML.
-      if (response.ok) {
-        const kilobytes = Math.ceil(reply.size_bytes / 1024);
-        result.textContent = "File accepted: " + reply.file_type.toUpperCase() + ", about " + kilobytes + " KB.";
-      } else {
-        result.textContent = reply.error.message;
+      if (!response.ok) {
+        statusLine.textContent = messageForError(response.status, reply);
+        return;
       }
-    });
+      showReading(reply);
+    }
+
+    function messageForPlatformReply(status) {
+      if (status === 413) {
+        return "The file is too large. The limit is " + maxUploadMb + " MB.";
+      }
+      if (status === 504) {
+        return "Reading your bill took too long. Please try again in a few minutes.";
+      }
+      return "Something went wrong. Please try again.";
+    }
+
+    function messageForError(status, reply) {
+      // Our server always sends a plain sentence for people; it covers
+      // 400/413/415/422 (file problems), 429 (daily limit or too many
+      // people right now) and 503 (AI or database not reachable).
+      if (reply && reply.error && typeof reply.error.message === "string") {
+        return reply.error.message;
+      }
+      if (status === 429) {
+        return "The checker is busy or has reached today's limit. Please try again later.";
+      }
+      if (status === 503) {
+        return "We couldn't read your bill right now. Please try again in a few minutes.";
+      }
+      return "Something went wrong. Please try again.";
+    }
+
+    function showReading(reply) {
+      if (reply.document_type === "other_bill") {
+        statusLine.textContent = "This looks like another company's bill. This checker only reads K-Electric residential bills.";
+        return;
+      }
+      if (reply.document_type === "not_a_bill" || !reply.bill) {
+        statusLine.textContent = "This doesn't look like an electricity bill. Please upload a photo or PDF of your K-Electric bill.";
+        return;
+      }
+
+      statusLine.textContent = "Your bill has been read.";
+      const notice = make("div", "", "notice");
+      notice.append(make("p", "Read by AI. Please compare these numbers with your bill."));
+      notice.append(make("p", "Read by: " + (AI_NAMES[reply.read_by] || reply.read_by)));
+      resultArea.append(notice);
+
+      const bill = reply.bill;
+      resultArea.append(fieldTable("Bill details", [
+        ["Bill month", bill.bill_month],
+        ["Issue date", bill.issue_date],
+        ["Due date", bill.due_date],
+        ["Meter reading date", bill.reading_date],
+        ["Tariff", bill.tariff_code],
+        ["Customer type", bill.customer_type],
+        ["Sanctioned load (kW)", bill.sanctioned_load_kw],
+        ["Connected load (kW)", bill.connected_load_kw],
+        ["Number of months billed", bill.no_of_months],
+        ["Bill charge mode", bill.bill_charge_mode],
+        ["Installation date", bill.installation_date],
+      ]));
+      resultArea.append(listTable(
+        "Meter",
+        ["Register", "Previous reading", "Current reading", "Units (kWh)", "MDI (kW)"],
+        bill.meter_rows,
+        function (row) { return [row.register_name, row.previous_reading, row.current_reading, row.units_kwh, row.mdi_kw]; }
+      ));
+      resultArea.append(listTable(
+        "Charges",
+        ["Charge", "Units", "Rate (Rs)", "Amount (Rs)"],
+        bill.charge_rows,
+        function (row) { return [row.label, row.units, row.rate, row.amount]; },
+        ["Electricity charges (total)", bill.electricity_charges]
+      ));
+      resultArea.append(listTable(
+        "Taxes",
+        ["Tax or duty", "Units", "Rate", "Amount (Rs)"],
+        bill.tax_rows,
+        function (row) { return [row.label, row.units, row.rate, row.amount]; },
+        ["Taxes and duties (total)", bill.taxes_and_duties]
+      ));
+      resultArea.append(fieldTable("Totals (Rs)", [
+        ["Electricity charges for current month", bill.current_month_total],
+        ["Opening balance", bill.opening_balance],
+        ["Payments / adjustment", bill.payments_adjustment],
+        ["Previous dues", bill.previous_dues],
+        ["Remaining dues", bill.remaining_dues],
+        ["Current bill", bill.current_bill_amount],
+        ["Payable within due date", bill.amount_payable_within_due_date],
+        ["Late payment surcharge (5%)", bill.lps_5_amount],
+        ["Late payment surcharge (10%)", bill.lps_10_amount],
+        ["Payable with 5% surcharge", bill.amount_payable_with_5_lps],
+        ["Payable with 10% surcharge", bill.amount_payable_with_10_lps],
+      ]));
+      resultArea.append(listTable(
+        "Usage history (oldest first)",
+        ["Month", "Units"],
+        bill.usage_history,
+        function (row) { return [row.month, row.units]; }
+      ));
+    }
+
+    // --- small helpers that build the page with createElement + textContent ---
+
+    function make(tag, text, className) {
+      const element = document.createElement(tag);
+      if (text) {
+        element.textContent = text;
+      }
+      if (className) {
+        element.className = className;
+      }
+      return element;
+    }
+
+    function addCell(tableRow, tag, value) {
+      // A missing value (null) is said in words, so it is not mistaken for 0.
+      const missing = value === null || value === undefined || value === "";
+      const cell = make(tag, missing ? NOT_FOUND : String(value), missing ? "missing" : "");
+      tableRow.append(cell);
+      return cell;
+    }
+
+    function boxedTable(caption) {
+      const box = make("div", "", "table-box");
+      const table = make("table");
+      table.append(make("caption", caption));
+      box.append(table);
+      return { box: box, table: table };
+    }
+
+    // Two columns: a label and its value.
+    function fieldTable(caption, pairs) {
+      const built = boxedTable(caption);
+      const body = make("tbody");
+      pairs.forEach(function (pair) {
+        const tableRow = make("tr");
+        const label = make("th", pair[0]);
+        label.scope = "row";
+        tableRow.append(label);
+        addCell(tableRow, "td", pair[1]);
+        body.append(tableRow);
+      });
+      built.table.append(body);
+      return built.box;
+    }
+
+    // One row per item of a list (meter rows, charge rows, months).
+    // totalRow, if given, is [label, amount] shown as the last row.
+    function listTable(caption, headers, items, cellsOf, totalRow) {
+      const built = boxedTable(caption);
+      const head = make("thead");
+      const headRow = make("tr");
+      headers.forEach(function (header) {
+        const cell = make("th", header);
+        cell.scope = "col";
+        headRow.append(cell);
+      });
+      head.append(headRow);
+      built.table.append(head);
+
+      const body = make("tbody");
+      if (!items || items.length === 0) {
+        const tableRow = make("tr");
+        addCell(tableRow, "td", null).colSpan = headers.length;
+        body.append(tableRow);
+      } else {
+        items.forEach(function (item) {
+          const tableRow = make("tr");
+          cellsOf(item).forEach(function (value) { addCell(tableRow, "td", value); });
+          body.append(tableRow);
+        });
+      }
+      if (totalRow) {
+        const tableRow = make("tr");
+        const label = make("th", totalRow[0]);
+        label.scope = "row";
+        label.colSpan = headers.length - 1;
+        tableRow.append(label);
+        addCell(tableRow, "td", totalRow[1]);
+        body.append(tableRow);
+      }
+      built.table.append(body);
+      return built.box;
+    }
   </script>
 </body>
 </html>

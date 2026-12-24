@@ -3,16 +3,8 @@
 ## Short banner (every page)
 Unofficial — not affiliated with K-Electric. Information only, not financial or legal advice.
 
-## Privacy note, TEST VERSION (shown now)
-**Your bill stays private.**
-- Before uploading, cover your name, address, account number and CNIC (if shown).
-- Test version: your file is only checked for type and size. It is not sent to any AI service.
-- Your file is not saved. It stays in memory and is dropped after the check.
-- Our log keeps only technical details (request id, file size, file type, status, time taken), never your file's name or contents.
-- Please don't upload anyone else's bill without their permission.
-
-## From F2 (extraction) — not shown yet
-Goes on the page in the same change that switches on extraction, not before (the page only says what is true today). Updated 24 Dec 2026.
+## Privacy note, F2 extraction (shown now)
+On the page since M2 slice C (25 Dec 2026), in the same change that pointed the form at `/api/v1/bills/extract`. Text written 24 Dec 2026. A test compares every line below with the page (`tests/integration/test_page_f2.py`).
 
 **Your bill stays private.**
 - To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if Gemini is down. That includes anything printed on it, such as your name and account number. That service's own data policy applies (link in the README).
@@ -20,6 +12,18 @@ Goes on the page in the same change that switches on extraction, not before (the
 - We never extract, store or log personal details. We only read the billing figures (units, charges, taxes, dates).
 - We do not save your bill photo or PDF. It stays in memory and is dropped as soon as it has been read.
 - We keep a small technical log (time, which AI service, how long it took, cost, success/failure). It never contains numbers or text from your bill.
+- Please don't upload anyone else's bill without their permission.
+
+The page also links to the README, which holds the links to both services' data policies.
+
+## Privacy note, TEST VERSION (F1) — no longer shown
+Shown from F1 until M2 slice C, while uploads were only checked for type and size. Kept for the record.
+
+**Your bill stays private.**
+- Before uploading, cover your name, address, account number and CNIC (if shown).
+- Test version: your file is only checked for type and size. It is not sent to any AI service.
+- Your file is not saved. It stays in memory and is dropped after the check.
+- Our log keeps only technical details (request id, file size, file type, status, time taken), never your file's name or contents.
 - Please don't upload anyone else's bill without their permission.
 
 ## Report page (F4) — not shown yet
