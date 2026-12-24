@@ -3,7 +3,7 @@
 User stories + acceptance criteria (AC). Each feature's AC are final when that feature starts; later ones are drafts.
 Format: "As a <who>, I want <what>, so that <why>." AC = testable Given/When/Then lines; each becomes at least one test.
 
-## F1 Skeleton, health check, upload, deploy — FINAL (8 Dec 2026; AC3, 5, 9, 11, 12, 15 updated 24 Dec 2026 for Vercel, ADR-017)
+## F1 Skeleton, health check, upload, deploy — FINAL — deployed 24 Dec 2026 (AC3, 5, 9, 11, 12, 15 updated for Vercel, ADR-017)
 **US-1.1** As a Karachi KE customer, I want to upload a photo or PDF of my bill and get an immediate, clear answer on whether the file was accepted, so I know I can continue or what to fix.
 **US-1.2** As the developer, I want a health endpoint and a public deployed version from day one, so there is always a working app to show.
 **US-1.3** As an examiner or recruiter, I want a public GitHub repo with a clear README, passing CI and no private notes or secrets in its history, so I can trust and run the project.
@@ -21,7 +21,7 @@ Format: "As a <who>, I want <what>, so that <why>." AC = testable Given/When/The
 | 8 | Any unexpected error → 500 with a generic message; no stack trace or file content in the response | integration |
 | 9 | Accepted uploads stay in memory (spool limit raised above 4 MB) and are never saved or logged; logs show only request id, size, type, status, latency | code review + test |
 | 10 | `docker build` + `docker run -p 7860:7860` serves `/health` locally; the container runs as uid 1000 | manual + CI |
-| 11 | Vercel production deployment is live and `/health` works on the public link (version 0.3.0); `/` loads; no secrets in git | manual |
+| 11 | Vercel production deployment is live and `/health` works on the public link (version 0.3.0); `/` loads; no secrets in git | manual. **Done 24 Dec 2026** at https://ke-bill-checker.vercel.app (results: docs/DEPLOY.md) |
 | 12 | GitHub Actions runs on push and pull_request: job "tests" (pytest, Python 3.12) and job "docker" (build, run, curl `/health` = 200); both green on main | CI |
 | 13 | Private notes live in git-ignored `notes/` and appear in no commit of any branch; a verified backup bundle exists outside the repo | manual |
 | 14 | The page shows "not affiliated with K-Electric" exactly once and "not financial or legal advice"; the privacy bullets describe only the test version; no report-footer disclaimer | integration |
