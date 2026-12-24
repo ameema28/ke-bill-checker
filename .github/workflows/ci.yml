@@ -16,10 +16,12 @@ jobs:
     runs-on: ubuntu-latest
 
     # A real Postgres for tests/postgres (request log, limits, migrations).
-    # Same major version as Neon. Deleted when the job ends.
+    # Same major version as Neon (Postgres 18.7, checked 24 Dec 2026). If
+    # Neon moves to a new major version, change this line too.
+    # Deleted when the job ends.
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_USER: test
           # Not a secret: this database exists only inside this job, on localhost.

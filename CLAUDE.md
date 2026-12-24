@@ -68,7 +68,7 @@ M2 (F2 extraction, ADR-018) is on feat/m2-extraction:
 - Slice B in progress: request_log table (migration 0002), PostgresLogStore (advisory lock,
   reserve/finish), Postgres tests in tests/postgres (marker "postgres"; they skip on Amy's PC,
   where Windows Application Control blocks the psycopg DLL, and must pass in CI against a
-  postgres:17 service). Not yet wired to a route, not yet migrated on Neon.
+  postgres:18 service, the same major version as Neon's 18.7). Not yet wired to a route, not yet migrated on Neon.
 - Slice C next: upload route + page, Vercel maxDuration, Neon migration.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.

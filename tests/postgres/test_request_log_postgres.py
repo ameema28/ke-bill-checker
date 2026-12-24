@@ -1,6 +1,6 @@
 """request_log and PostgresLogStore on a real Postgres (ADR-018, slice B).
 
-Run in CI against a postgres:17 service; skip on a PC without one.
+Run in CI against a postgres:18 service (Neon's major version); skip on a PC without one.
 """
 import threading
 import time
