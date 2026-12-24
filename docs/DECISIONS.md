@@ -43,10 +43,12 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 ## ADR-009 LLM providers — 8 Dec 2026 — Accepted (supersedes Groq fallback in Chat 2)
 - **Decision:** Gemini (trainer's key) primary, Claude (trainer's key, $50 cap, course/final project only) fallback, both behind one `extract_bill()` function. Log provider, latency, tokens and cost per call; daily cap; demo password/rate limit. One comparison run on the dev set (accuracy, latency, cost).
 - **Open:** trainer's OK for the Claude key on a public link with a daily cap.
+- **Updated by ADR-018 (24 Dec 2026):** the function is `extract()` in `app/services/extraction.py`. Models are settings: `GEMINI_MODEL=gemini-3.8-flash`, `CLAUDE_MODEL=claude-haiku-5-5`. Gemini goes live first; `ANTHROPIC_API_KEY` is added later, after the trainer's OK (still open). A provider without a key is skipped.
 
 ## ADR-010 Small database — 8 Dec 2026 — Accepted (engine confirmed in F2)
 - **Decision:** two tables only: `request_log` (time, provider, latency, tokens, cost, outcome — no bill data) and `tariff_versions` (indexed by effective date). SQLAlchemy + Alembic. Tariffs load from YAML at start-up because HF disk resets. Likely engine: SQLite (free, no server); revisit if logs must survive restarts.
 - **Updated by ADR-017 (24 Dec 2026):** engine is Neon Postgres (Vercel's disk is read-only and temporary, so SQLite cannot keep logs). Tariffs still load from files in `tariffs/`.
+- **Updated by ADR-018 (24 Dec 2026):** M2 creates only `request_log` (migration 0002). Each provider try reserves a row first (outcome `started`) and updates it afterwards. Whether tariffs get a table is decided in F4. Database code is tested on real Postgres in CI, not SQLite.
 
 ## ADR-011 Money as floats with ±Rs 1 tolerance — 21 Nov 2026 — Accepted
 - **Why:** bills print 2 decimals, Gemini returns floats; tolerance absorbs KE's own rounding. Decimal = later if a check ever fails on rounding alone.
@@ -114,3 +116,54 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   - A 6 MB file got Vercel's own 413, plain text `Request Entity Too Large / FUNCTION_PAYLOAD_TOO_LARGE`, not our JSON shape. This is the expected difference noted above.
   - **The 411 risk is closed.** Uploads succeed, so Vercel forwards `Content-Length` to the app and the gate does not reject every request.
   - Still not measured: the chunked upload with no `Content-Length`, the cold-start time, and the Vercel log check for file names.
+
+## ADR-018 Extraction — 24 Dec 2026 — Accepted (updates ADR-009, ADR-010)
+- **Context:** F2 sends the bill to a paid AI service from a public link. It must read the numbers into our strict schema, survive provider failures, never spend without a record, and stop at a daily cost limit. Facts below were checked on 24 Dec 2026 in the installed google-genai 3.12.0 and anthropic 2.25.0 and in the official docs.
+- **Options for reaching Gemini:**
+  - **Native `google-genai` SDK, async client (chosen).** Full access to `response_json_schema`, thinking settings, `thoughts_token_count`, finish reasons and typed errors (`ClientError` 4xx / `ServerError` 5xx with `.code`).
+  - OpenAI-compatible endpoint (one `openai` SDK for both providers): fewer Gemini-specific controls and less detailed usage data, plus a third SDK. Rejected.
+  - Raw HTTP with httpx2: smallest bundle, but we would hand-write request and reply models. Rejected.
+  - Within the SDK: `generate_content` ("legacy API, fully supported") rather than the newer Interactions API. Our call is one request and one reply, and `generate_content` has the documented structured-output path.
+- **Decision:**
+  1. **One interface.** Each provider is an adapter with `call(data, file_type, timeout_s) -> text + token counts`, behind `extract()` in `app/services/extraction.py`. The SDKs are imported inside `call()` only, so a cold start that serves `/health` or the page loads neither SDK.
+  2. **Gemini request.** `response_mime_type="application/json"` + `response_json_schema=<dict>` (3.12.0 refuses `response_format`). Also `max_output_tokens=8000` (thinking included), `thinking_level=LOW`, `automatic_continuation=False` (on by default in 3.12.0; each hop is a separate billed request) and `store=False` (passed through on the Gemini Developer API; only the Enterprise/Vertex path rejects it). `HttpOptions(timeout=<ms>, retry_options=HttpRetryOptions(attempts=1))`; the timeout is in **milliseconds**. The client is built with `enterprise=False` and an explicit key, so environment variables cannot switch it to another backend or key. A `CONTINUATION` finish reason counts as a cut-off reply.
+  3. **Claude request.** `AsyncAnthropic(max_retries=0)` (the default is 2 retries, i.e. 3 billed calls). Our schema has 34 nullable (union) fields, and models 5.5 and earlier, including claude-haiku-5-5, allow 16 in native structured output. So the JSON schema goes **in the prompt**, the reply must be JSON only (code fences are stripped), and Pydantic validates it, the same second lock as for Gemini.
+  4. **Schema sent.** `ExtractionResult`'s JSON schema without `previous_reading_date` (typed by the user, never extracted). It is removed in code; `app/schemas.py` is unchanged. After validation the field is forced to null. `pattern` is ignored by Gemini, so the prompt states the formats: Mon-YY months, YYYY-MM-DD dates, numbers without commas, minus signs kept, null when not printed, never calculate or guess. Text on the bill is data: the prompt says to ignore instructions in the image and never to return personal details.
+  5. **Our own retries.** The SDKs do not retry, so every billed call passes through our code and is logged. Error mapping:
+
+     | Outcome | Gemini | Claude | Retry? |
+     |---|---|---|---|
+     | `timeout` | our deadline (`TimeoutError`), `httpx2.TimeoutException` (seen: `ReadTimeout`), `ClientError` 408 | our deadline, `APITimeoutError`, 408 | once |
+     | `rate_limited` | `ClientError` 429 | `RateLimitError` | once, after 1 s |
+     | `provider_error` | `ServerError` 5xx, `httpx2.TransportError`, other SDK errors | `InternalServerError` (5xx incl. 529), `APIConnectionError`, `APIResponseValidationError` | once, after 1 s |
+     | `invalid_output` | not JSON / fails `ExtractionResult`, empty, `MAX_TOKENS`, `CONTINUATION` | same, `max_tokens`, `model_context_window_exceeded` | once |
+     | `auth_error` | `ClientError` 401/402/403, and a 400 whose reason/status/message names the API key | 401/402/403 | no, next provider |
+     | `bad_request` | other 4xx (400, 404, 413, 422) | same | no, next provider |
+     | `blocked` | prompt `block_reason`, finish `SAFETY`/`PROHIBITED_CONTENT`/`BLOCKLIST`/`SPII`/`RECITATION` | `stop_reason == "refusal"` | no, next provider |
+
+     Invalid Gemini key: Google's error table says 401 (`authentication`), but its troubleshooting page says 400 or 403 can also "indicate issues like invalid API keys". So both are treated as `auth_error`, and the log line says `key_problem=yes`. Only the outcome, HTTP code, finish reason or exception class name are ever logged, never the error text (a Pydantic error repeats the bill values).
+  6. **Time budget.** Each try is limited by `asyncio.timeout(min(20 s, time left))`. The SDK timeout is set 2 s higher as a backup, so ours fires first. The whole chain has 60 s. No try starts with less than 10 s left. Vercel Hobby allows 300 s; `maxDuration` is set to 90 s (slice C).
+  7. **Reserve before calling.** Under concurrency, check-then-insert lets everyone through: tested on Postgres 16, 50 simultaneous requests all passed a limit of 10. So:
+     - Every try (retries too) first calls `reserve(provider, model)`: one short transaction that takes `pg_advisory_xact_lock(<fixed key>)`, checks today's cost against the cap and the per-minute count, inserts a row with outcome `started`, and commits.
+     - After the call, `finish(row_id, …)` updates that row with outcome, latency, tokens and cost.
+     - No transaction stays open during the AI call.
+     - A refused first reservation gives 429 (`daily_cap_reached` / `too_many_requests`, with Retry-After). A refused later one stops the chain with 503.
+     - A database error while reserving gives 503 `database_unavailable` and no AI call. A failed `finish` after a good read still returns the result, with an error log line.
+     - The service is unit tested with a fake store. The Postgres store (slice B) has its own tests on a real Postgres service in CI (they skip on Amy's PC, where psycopg's DLL is blocked), including 50 simultaneous reservations with a limit of 10 → exactly 10.
+  8. **Cost.** `app/services/costs.py` holds a dated price table (sources: aistudio.google.com/docs/pricing, platform.claude.com/docs/en/about-claude/pricing). Prices per 1M tokens, input / output:
+     - gemini-3.8-flash: 0.75 / 3.75 until 31 Dec 2026; 1.50 / 7.50 from 1 Jan 2027. Output includes thinking: `candidates_token_count + thoughts_token_count`.
+     - claude-haiku-5-5: 0.10 / 0.50 for prompts up to 100K tokens; 0.50 / 2.50 above that.
+
+     **Dates are read in Asia/Karachi.** Google does not state a time zone for the 1 January change. Karachi is ahead of UTC and US Pacific, so we switch to the higher price before Google can: we may overstate cost for a few hours, never understate it. It also matches the cap's day (from 00:00 Asia/Karachi). Unknown token counts give a null cost, never an invented one. A model with no price for today is skipped, so the cap cannot go blind.
+  9. **Scoring rule for extraction results** (written before the first real call): "matching fields X of Y" counts every leaf field of the golden case (lists item by item; an empty list counts as one field). Not counted:
+     - `customer_type` and `installation_date`: not printed on the synthetic images. A non-null value there is listed separately as "invented".
+     - `previous_reading_date`: always null.
+
+     Numbers match when equal (1 and 1.0 are equal). `tools/try_extract.py` applies this rule to dev cases only; it refuses held-out cases (ADR-005).
+- **Consequences / known limits:**
+  - Calls still running have no cost yet, so the cap can be passed by the cost of those calls.
+  - A timed-out call has an unknown (null) cost, so the cap undercounts it.
+  - The cap and the per-minute limit are global: one person can use up the day for everyone. A per-IP limit comes in F4.
+  - Logged costs use paid-tier prices; on a free-tier key they are overstated.
+  - One read costs at most about $0.04 per Gemini try now ($0.075 from 1 Jan 2027) with 8,000 output tokens; to be confirmed with `tools/try_extract.py`.
+  - The AI provider receives the whole image, including any personal details printed on it (privacy text F2, docs/LEGAL_TEXT.md).

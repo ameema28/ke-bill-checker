@@ -27,9 +27,28 @@ Format: "As a <who>, I want <what>, so that <why>." AC = testable Given/When/The
 | 14 | The page shows "not affiliated with K-Electric" exactly once and "not financial or legal advice"; the privacy bullets describe only the test version; no report-footer disclaimer | integration |
 | 15 | README: honest status, live link and CI badge, privacy, run steps, limitations, no invented numbers | review |
 
-## F2 Extraction — DRAFT
-**US-2.1** As a customer, I want the app to read the numbers from my bill so I don't type them.
-AC drafts: returns `ExtractionResult` validated by Pydantic; Gemini timeout → retry once → Claude fallback → clear 503 if both fail; every call writes one request_log row (provider, latency, tokens, cost, outcome; no bill data); daily cost cap → 429 with a friendly message; first dev-set extraction numbers recorded (exact counts).
+## F2 Extraction — FINAL (24 Dec 2026; decisions in ADR-018)
+**US-2.1** As a KE customer, I want the app to read the numbers from my bill, so I don't have to type them.
+**US-2.2** As the owner of a paid AI key on a public link, I want every call logged with its cost and a daily limit, so nobody can drain the key.
+
+| # | Acceptance criterion | Test type |
+|---|---|---|
+| 1 | POST `/api/v1/bills/extract` with a valid JPEG, PNG or PDF returns 200 `{"document_type", "bill", "read_by"}`. `bill` passes the BillRecord schema and `previous_reading_date` is always null | unit + integration |
+| 2 | All F1 upload rules also hold on this path (411, 413 before the body is read, 415, 400, 422, in-memory only, nothing saved) | integration |
+| 3 | A PDF with more than 3 pages → 422 `too_many_pages`. A PDF whose pages cannot be counted (broken, or a password is needed to open it) → 422 `unreadable_pdf`. A PDF with only an owner password (it opens without one) is accepted. All before any AI call | unit + integration |
+| 4 | Another company's bill or not a bill: 200 with that `document_type` and `bill` = null, and the page says so | unit + integration |
+| 5 | Timeout, 429, 5xx, or a reply that fails our schema (also an empty or cut-off reply): one retry on the same provider, then the next provider. 400/401/403/404: no retry, next provider at once, logged as an error without the key (a 400 that names the API key is logged as a key problem). A safety block or refusal: no retry, next provider | unit |
+| 6 | All providers fail, or no key is set: 503 `extraction_unavailable`. A provider without a key is skipped, so the app works with Gemini only. A provider whose model has no price for today is skipped too (the cap cannot count it) | unit |
+| 7 | One try lasts at most 20 s and the whole request at most 60 s (settings). No try starts with less than 10 s left | unit (fake clock) |
+| 8 | Before every provider try (retries too) the app **reserves** one request_log row with outcome `started`, in one short transaction under a Postgres advisory lock that also checks the cap and the per-minute limit. After the try, the row is updated with outcome, latency_ms, input_tokens, output_tokens, cost_usd. No transaction stays open during the AI call. Columns: created_at (UTC, timezone-aware, indexed), provider, model, outcome, latency_ms (null while started), input_tokens, output_tokens, cost_usd. Never bill data, file name or IP | unit (fake store) + Postgres |
+| 9 | cost_usd uses a price table with start and end dates; Gemini thinking tokens are counted as output. If token counts are unknown (timeout), cost is null, never invented | unit |
+| 10 | If today's cost (from 00:00 Asia/Karachi) has reached `DAILY_COST_CAP_USD` (default 0.50), the reservation is refused: on the first try 429 `daily_cap_reached` with Retry-After and no AI call; on a later try (retry or fallback) the chain stops with 503 `extraction_unavailable` | unit + Postgres |
+| 11 | If `MAX_CALLS_PER_MINUTE` (default 10, all users together) reservations already exist in the last 60 s, the reservation is refused the same way (429 `too_many_requests` with Retry-After on the first try). 50 simultaneous reservations with a limit of 10 → exactly 10 succeed | unit + Postgres |
+| 12 | If the database is not configured or cannot be reached when reserving: 503 `database_unavailable` and no AI call (we cannot check the cap). If only the update AFTER a successful read fails, the user still gets the result and we log an error line without bill data | unit + integration |
+| 13 | The page shows the F2 privacy text from docs/LEGAL_TEXT.md, a waiting message, the values in a read-only table, and friendly 429/503 messages. All values are shown with textContent, never innerHTML | integration |
+| 14 | Text printed on the bill is treated as data: the prompt says to ignore any instructions in the image and never to return personal details | unit |
+| 15 | On the live link, dev-01.png is read; the exact number of matching fields is recorded. Scoring rule (fixed before the first real call): every leaf field of the golden case counts, except `customer_type` and `installation_date`, which are not printed on the synthetic images; a non-null value in those two is listed separately as "invented". `previous_reading_date` is never scored (typed by the user) | manual + `tools/try_extract.py` |
+| 16 | All tests pass in CI, with no real AI call and no secret | CI |
 
 ## F3 Correction form + arithmetic checks — DRAFT
 **US-3.1** As a customer, I want to fix any misread number before checking, so wrong reading doesn't cause a false alarm.
