@@ -6,6 +6,10 @@ check inside that function alone would come too late.
 from app.core.errors import error_response
 
 UPLOAD_PATH = "/api/v1/bills/upload"
+EXTRACT_PATH = "/api/v1/bills/extract"
+# Every route that receives a bill file. A new one must be added here, or a
+# huge body would be read before anything refuses it.
+GUARDED_PATHS = frozenset({UPLOAD_PATH, EXTRACT_PATH})
 
 # Content-Length counts the whole request: the file plus the multipart
 # boundaries and part headers around it. This is the room left for those.
@@ -46,7 +50,7 @@ class UploadSizeLimitMiddleware:
         is_upload = (
             scope["type"] == "http"
             and scope["method"] == "POST"
-            and scope["path"] == UPLOAD_PATH
+            and scope["path"] in GUARDED_PATHS
         )
         if not is_upload:
             await self.app(scope, receive, send)
