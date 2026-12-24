@@ -8,12 +8,12 @@ import sys
 
 import pytest
 
-HEAVY = ("google.genai", "anthropic", "pypdf", "sqlalchemy")
+HEAVY = ("google.genai", "anthropic", "pypdf", "sqlalchemy", "psycopg")
 
 
 @pytest.mark.parametrize(
     "module",
-    ["app.main", "app.services.extraction", "app.services.upload",
+    ["app.main", "app.services.extraction", "app.services.upload", "app.services.usage_log",
      "app.services.providers.gemini", "app.services.providers.claude"],
 )
 def test_importing_does_not_load_sdks_pypdf_or_the_database(module):

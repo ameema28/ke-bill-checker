@@ -1,9 +1,10 @@
-"""Connection to the Postgres database (Neon). Scaffolding only: no tables yet.
+"""Connection to the Postgres database (Neon).
 
 Nothing here connects, or even builds an engine, when the module is imported.
 The engine is made on first use, so the app starts and /health answers even
 when no database is configured or the database is asleep.
-No M1 route imports this module.
+app.main does not import this module (a test checks it); the request log
+(app/services/postgres_log.py) does.
 """
 from collections.abc import Iterator
 from functools import lru_cache
@@ -17,6 +18,7 @@ from app.core.config import Settings
 
 # Hosts where a local test database may run without TLS.
 LOCAL_HOSTS = {"localhost", "127.0.0.1"}
+CONNECT_TIMEOUT_S = 10
 
 
 def to_sqlalchemy_url(url: str) -> str:
@@ -60,6 +62,10 @@ def build_engine(url: str) -> Engine:
         # server connection, so psycopg must not create server-side prepared
         # statements (None switches that off).
         connect_args["prepare_threshold"] = None
+        # Give up on connecting after 10 s instead of waiting for the OS
+        # (minutes). Neon wakes from sleep in a few seconds, so 10 s is enough;
+        # longer means the database is really unreachable -> 503.
+        connect_args["connect_timeout"] = CONNECT_TIMEOUT_S
     return create_engine(sqlalchemy_url, poolclass=NullPool, connect_args=connect_args)
 
 
