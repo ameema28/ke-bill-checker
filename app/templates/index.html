@@ -32,7 +32,7 @@
   </section>
 
   <form id="upload-form" action="/api/v1/bills/upload" method="post" enctype="multipart/form-data">
-    <label for="file">Your bill (JPEG or PNG photo, or PDF, up to 5 MB)</label><br>
+    <label for="file">Your bill (JPEG or PNG photo, or PDF, up to {{ max_upload_mb }} MB)</label><br>
     <!-- "accept" only helps the file picker. The server decides the real type. -->
     <input type="file" id="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required>
     <button type="submit">Upload</button>
@@ -43,27 +43,44 @@
   <script>
     const form = document.getElementById("upload-form");
     const result = document.getElementById("result");
+    // Filled in by the server from the same setting it enforces.
+    const maxUploadMb = "{{ max_upload_mb }}";
 
     form.addEventListener("submit", async function (event) {
       // Stop the browser from leaving the page to show raw JSON.
       event.preventDefault();
       result.textContent = "Checking your file...";
 
+      let response;
       try {
-        const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
-        const reply = await response.json();
-
-        // textContent (not innerHTML) shows text as text, never as HTML.
-        if (response.ok) {
-          const kilobytes = Math.ceil(reply.size_bytes / 1024);
-          result.textContent = "File accepted: " + reply.file_type.toUpperCase() + ", about " + kilobytes + " KB.";
-        } else {
-          result.textContent = reply.error.message;
-        }
+        response = await fetch(form.action, { method: "POST", body: new FormData(form) });
       } catch (error) {
-        // No readable reply: the connection dropped, which can happen when the
-        // server refuses a very large file before it has finished arriving.
-        result.textContent = "The upload did not go through. Check your connection and that the file is under 5 MB.";
+        // No reply at all: the connection dropped, which can happen when a
+        // very large file is refused before it has finished arriving.
+        result.textContent = "The upload did not go through. Check your connection and that the file is under " + maxUploadMb + " MB.";
+        return;
+      }
+
+      let reply;
+      try {
+        reply = await response.json();
+      } catch (error) {
+        // A reply that is not our JSON comes from the hosting platform, not
+        // from our app: Vercel answers bodies above its own limit with a 413.
+        if (response.status === 413) {
+          result.textContent = "The file is too large. The limit is " + maxUploadMb + " MB.";
+        } else {
+          result.textContent = "Something went wrong. Please try again.";
+        }
+        return;
+      }
+
+      // textContent (not innerHTML) shows text as text, never as HTML.
+      if (response.ok) {
+        const kilobytes = Math.ceil(reply.size_bytes / 1024);
+        result.textContent = "File accepted: " + reply.file_type.toUpperCase() + ", about " + kilobytes + " KB.";
+      } else {
+        result.textContent = reply.error.message;
       }
     });
   </script>

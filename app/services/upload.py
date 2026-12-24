@@ -4,6 +4,7 @@ Plain functions that take bytes, with no FastAPI imports, so they can be unit
 tested without a server. They never save or log what they are given.
 """
 from app.core.errors import AppError
+from app.core.limits import too_large_message
 
 
 def detect_file_type(data: bytes) -> str | None:
@@ -39,7 +40,7 @@ def check_size(size_bytes: int, max_bytes: int) -> None:
     if size_bytes == 0:
         raise AppError("empty_file", "The file is empty. Please choose your bill again.", 400)
     if size_bytes > max_bytes:
-        raise AppError("file_too_large", "The file is too large. The limit is 5 MB.", 413)
+        raise AppError("file_too_large", too_large_message(max_bytes), 413)
 
 
 def require_supported_type(data: bytes) -> str:
