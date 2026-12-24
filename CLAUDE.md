@@ -13,8 +13,11 @@ docs/DECISIONS.md (ADR log), docs/BILL_LAYOUT.md (fields and checks), notes/LEAR
 notes/ holds private notes; it is git-ignored and never committed.
 
 ## Stack
-Python 3.11, FastAPI + Pydantic v2, Jinja2 HTML pages, pytest, SQLAlchemy + Alembic (from F2),
-Docker on one Hugging Face Docker Space (port 7860). LLM: Gemini primary, Claude fallback,
+Python 3.12, FastAPI + Pydantic v2, Jinja2 HTML pages, pytest. Hosting: Vercel Hobby (Python
+Function, region sin1) + Neon Postgres (Singapore), ADR-017. SQLAlchemy + Alembic scaffolded
+(lazy NullPool engine, migrations run by hand from the laptop; first table in M2). Docker
+(port 7860) only for local runs and CI. requirements.txt = runtime, requirements-dev.txt = tests/tools.
+Upload limit 4 MB (below Vercel's 4.5 MB body limit). LLM: Gemini primary, Claude fallback,
 both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 
 ## Features (trainer-approved)
@@ -37,7 +40,7 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 - Personal fields (name, address, CNIC, account/consumer/meter no., etc.) are never
   extracted, stored, logged or returned. Never log uploaded file names or bytes.
 - Uploaded bills are never saved (ADR-013: Content-Length gate + in-memory spool).
-- No secrets in code, logs or chat. Keys live only in .env (git-ignored) or HF Space secrets.
+- No secrets in code, logs or chat. Keys live only in .env (git-ignored) or Vercel environment variables.
 - Never read, print or ask for .env contents or API keys.
 - Real bills live outside the repo and are never committed.
 - Rates come only from the official SRO table, never from bill text or memory.
@@ -56,19 +59,20 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 - Final viva with an external examiner: plain names, why-comments, commit bodies, and viva
   questions at the end of every task.
 
-## Current status (8 Dec 2026)
-Scaffold + synthetic image generator done.
-F1 part 1 (task 02a: app + upload) is merged into main; 78 tests pass.
-Task 02b (private notes, page fixes, Docker, CI, README, DEPLOY) is done when feat/02b-deploy
-is merged. After that I push to GitHub and the HF Space (docs/DEPLOY.md); AC11 and AC12 can
-only be checked then.
+## Current status (24 Dec 2026)
+Scaffold + synthetic image generator done. F1 (app, upload, Docker, CI, docs) merged into main.
+M1 (Python 3.12, Vercel, 4 MB limit, Neon/Alembic scaffolding) is on feat/m1-vercel: 100 tests
+collected (99 pass on Amy's PC; 1 psycopg-driver test skips there because Windows Application
+Control blocks the psycopg-binary DLL, and it runs in CI). After merge I push to GitHub and import
+the repo in Vercel (docs/DEPLOY.md); AC11 and AC12 can only be checked then.
+Open before M2: Alembic from the laptop needs a psycopg workaround (ADR-017).
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
 was rewritten to remove them before the first push (ADR-015).
 Golden set v1 is committed and frozen (fixes recorded in ADR-005).
 Update this section when that changes.
 
 ## Feature order (replaces M1-M4; details in notes/FINAL_PLAN.md)
-F1 skeleton + /health + upload validation + Docker + HF Space · F2 extraction (Gemini + Claude
+F1 skeleton + /health + upload validation + Docker + Vercel (M1) · F2 extraction (Gemini + Claude
 fallback, request_log, cost cap) · F3 correction form + A1-A5 + refusals · F4 R1-R2 + expected
 vs charged + report · F5 complaint draft. Then held-out eval, README, demo.
 Stretch, one at a time: 30-day check, U1, protected check, tariff watcher, masking, Vercel, Playwright.
