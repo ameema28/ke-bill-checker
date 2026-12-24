@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"  # same as the Dockerfile
+          python-version: "3.12"  # same as Vercel (.python-version) and the Dockerfile
           cache: pip              # reuse downloaded packages between runs
       - run: pip install -r requirements.txt
       - run: python -m pytest -v
