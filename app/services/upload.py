@@ -43,6 +43,44 @@ def check_size(size_bytes: int, max_bytes: int) -> None:
         raise AppError("file_too_large", too_large_message(max_bytes), 413)
 
 
+def check_pdf_pages(data: bytes, max_pages: int) -> int:
+    """Count a PDF's pages before any AI call; raise AppError if we cannot or it has too many.
+
+    pypdf is used only to count pages. Encryption alone is fine: a PDF with
+    only an owner password (it opens without one) is counted and accepted.
+    A PDF that needs a password to open, or a broken file, cannot be counted
+    and is refused. Any exception counts, because pypdf's docs warn that broken
+    files may raise other errors than its own.
+
+    Examples:
+        a normal 2-page bill     -> 2
+        a 4-page PDF (max 3)     -> AppError too_many_pages (422)
+        needs a password to open -> AppError unreadable_pdf (422)
+    """
+    from io import BytesIO
+
+    from pypdf import PdfReader  # loaded only when a PDF arrives
+
+    try:
+        pages = len(PdfReader(BytesIO(data), strict=False).pages)
+    except Exception:
+        pages = 0
+    if pages == 0:
+        raise AppError(
+            "unreadable_pdf",
+            "We couldn't open this PDF. It may be damaged or need a password. "
+            "Please upload the PDF bill as you received it, or a photo of the bill.",
+            422,
+        )
+    if pages > max_pages:
+        raise AppError(
+            "too_many_pages",
+            f"This PDF has {pages} pages. Please upload one bill of at most {max_pages} pages.",
+            422,
+        )
+    return pages
+
+
 def require_supported_type(data: bytes) -> str:
     """Return the file type, or raise AppError if we cannot read this kind of file."""
     file_type = detect_file_type(data)
