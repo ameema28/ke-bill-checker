@@ -14,11 +14,20 @@ from app.models.api import ErrorBody, ErrorDetail
 class AppError(Exception):
     """An expected problem, such as an empty file, that we explain to the user."""
 
-    def __init__(self, code: str, message: str, status_code: int):
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status_code: int,
+        headers: dict[str, str] | None = None,
+    ):
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
+        # Extra reply headers, e.g. {"Retry-After": "120"} on a 429, which
+        # tells the caller how many seconds to wait before trying again.
+        self.headers = headers or {}
 
 
 def error_response(code: str, message: str, status_code: int) -> JSONResponse:
@@ -28,7 +37,9 @@ def error_response(code: str, message: str, status_code: int) -> JSONResponse:
 
 
 async def handle_app_error(request: Request, error: AppError) -> JSONResponse:
-    return error_response(error.code, error.message, error.status_code)
+    response = error_response(error.code, error.message, error.status_code)
+    response.headers.update(error.headers)
+    return response
 
 
 async def handle_validation_error(
