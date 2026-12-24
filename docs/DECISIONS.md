@@ -36,7 +36,7 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 - **Options:** Django + DRF (admin, ORM, auth built in) vs FastAPI (small, async, Pydantic native).
 - **Decision:** FastAPI. Why: the skills I need (REST, status codes, validation, DB, async, logging, errors) are framework-free; Django's built-ins (admin, user models) go unused because bills are never stored.
 
-## ADR-008 Hosting: one Hugging Face Docker Space — 8 Dec 2026 — Accepted (supersedes Gradio/Streamlit recommendation in the 22 Nov final plan (private notes, not in the repo))
+## ADR-008 Hosting: one Hugging Face Docker Space — 8 Dec 2026 — Superseded by ADR-017 (supersedes Gradio/Streamlit recommendation in the 22 Nov final plan (private notes, not in the repo))
 - **Decision:** FastAPI + simple HTML pages (Jinja2) in one Docker Space, free CPU, port 7860. API keys only in Space secrets. Vercel frontend (Stitch design) = later layer calling the same API; keys never in the frontend.
 - **Consequences:** Space sleeps when idle (slow first request); disk is not persistent.
 
@@ -46,6 +46,7 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 
 ## ADR-010 Small database — 8 Dec 2026 — Accepted (engine confirmed in F2)
 - **Decision:** two tables only: `request_log` (time, provider, latency, tokens, cost, outcome — no bill data) and `tariff_versions` (indexed by effective date). SQLAlchemy + Alembic. Tariffs load from YAML at start-up because HF disk resets. Likely engine: SQLite (free, no server); revisit if logs must survive restarts.
+- **Updated by ADR-017 (24 Dec 2026):** engine is Neon Postgres (Vercel's disk is read-only and temporary, so SQLite cannot keep logs). Tariffs still load from files in `tariffs/`.
 
 ## ADR-011 Money as floats with ±Rs 1 tolerance — 21 Nov 2026 — Accepted
 - **Why:** bills print 2 decimals, Gemini returns floats; tolerance absorbs KE's own rounding. Decimal = later if a check ever fails on rounding alone.
@@ -64,6 +65,7 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   3. Endpoint re-checks the real file size (empty → 400, > 5 MB → 413) and the type by magic bytes (JPEG, PNG, PDF; else 415).
   4. Bytes are never logged or saved; the upload is closed after the response.
 - **Known gaps:** HEIC refused in F1; the spool setting is a global class attribute (documented in code); Hugging Face's proxy may enforce its own limits.
+- **Updated by ADR-017 (24 Dec 2026):** the limit is now **4 MB** (gate 4 MB + 64 KB = 4,259,840 bytes), below Vercel's 4.5 MB request body limit. All "too large" texts come from the setting (`too_large_message()`).
 
 ## ADR-014 Build mode — 8 Dec 2026 — Accepted
 - **Context:** limited time before the deadline; the final viva needs me to understand every part.
@@ -79,3 +81,30 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
 ## ADR-016 Container and CI — 8 Dec 2026 — Accepted
 - **Decision:** base image `python:3.11-slim`; run as uid 1000 (what Hugging Face uses); copy and install `requirements.txt` before the code so the layer is reused; allowlist `.dockerignore`; uvicorn access log off (it prints visitor IPs). CI on GitHub Actions: pytest, plus a Docker smoke test (build, run, `/health`, user id).
 - **Consequences:** one requirements file for now, so test packages are also in the image. This is a known, small cost; split the file later.
+- **Updated by ADR-017 (24 Dec 2026):** base image `python:3.12-slim`; Docker is for local runs and CI only. Requirements split into `requirements.txt` (runtime) and `requirements-dev.txt` (tests, tools, Alembic), so the image no longer carries test packages. uid 1000 kept as a normal non-root user.
+
+## ADR-017 Hosting: Vercel Hobby + Neon Postgres — 24 Dec 2026 — Accepted (supersedes ADR-008; updates ADR-010, ADR-013, ADR-016)
+- **Context:** F1 was ready to deploy, but the planned host changed its terms: Hugging Face now needs PRO for Docker Spaces. The project must stay free and need no payment card.
+- **Options:**
+  - Hugging Face Docker Space: PRO plan needed. Rejected.
+  - Render: asked for a card. Rejected.
+  - Railway: free trial already used. Rejected.
+  - **Vercel Hobby** (no card): FastAPI runs as a Python Function, detected with no configuration. Chosen.
+  - Database: **Neon Postgres** free tier (no card), project in Singapore (AWS ap-southeast-1).
+- **Decision:**
+  - The app runs on Vercel. `app = create_app()` in `app/main.py` is found automatically.
+  - `vercel.json` sets the region `sin1`, the same AWS region as Neon. It also leaves tests, the golden set, tools, docs and migrations out of the function bundle.
+  - Python 3.12 everywhere: `.python-version`, Dockerfile and CI. Vercel does not support 3.11.
+  - The upload limit is 4 MB.
+  - Database code is in place now, but no tables are made in M1. `DATABASE_URL` is optional. The engine is built on first use, with NullPool and Neon's pooled host. Alembic runs by hand from the laptop, never when the app starts.
+  - `/health` never touches the database.
+- **Consequences:**
+  - Vercel refuses request bodies over **4.5 MB** with its own `413 FUNCTION_PAYLOAD_TOO_LARGE`, which is not our JSON shape. That is why our limit is 4 MB; the page also handles a 413 that is not JSON.
+  - A request can run at most **300 s** on Hobby. M2's LLM timeouts must stay well below that.
+  - **The disk is read-only, except `/tmp`**, which is temporary. Nothing is stored locally; logs go to the database (M2).
+  - **Cold starts**: the first request after a quiet period is slower. Neon's free compute also sleeps after about 5 minutes idle.
+  - **Docker is no longer used in production.** It stays for local runs and the CI smoke test.
+  - Preview deployments sit behind Vercel login (Deployment Protection). Production is public.
+  - Vercel keeps its own platform request logs (IP, path, time). We cannot switch them off; our own log line still has no IP, file name or bill content.
+  - **The trainer's "Hugging Face Space" requirement is replaced by Vercel.** Amy tells the trainer.
+  - Known local issue (24 Dec 2026): on Amy's Windows PC, Application Control blocks the DLL inside `psycopg-binary`. One driver test skips there and runs in CI. Running `alembic upgrade head` from that PC needs a workaround before M2, such as installing PostgreSQL's signed libpq or running Alembic in a Linux container.
