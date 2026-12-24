@@ -8,3 +8,7 @@ uvicorn[standard]==0.56.0
 python-multipart==0.0.34
 jinja2==3.1.6
 pydantic-settings==2.16.4
+# Database (Neon Postgres). Scaffolding in M1, first table in M2.
+sqlalchemy==2.1.10
+# Postgres driver; the binary build bundles libpq, so the host needs no system packages.
+psycopg[binary]==3.3.11

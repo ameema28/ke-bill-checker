@@ -69,6 +69,17 @@ def test_health_returns_ok_and_version(client):
     assert response.json() == {"status": "ok", "version": "0.3.0"}
 
 
+def test_health_works_without_database_url():
+    # /health must never depend on the database: a sleeping Neon database
+    # or a missing setting must not make the app look broken.
+    client = TestClient(create_app(Settings(DATABASE_URL=None)))
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
 def test_home_page_has_form_and_legal_text(client):
     response = client.get("/")
 
