@@ -19,7 +19,10 @@ jobs:
         with:
           python-version: "3.12"  # same as Vercel (.python-version) and the Dockerfile
           cache: pip              # reuse downloaded packages between runs
-      - run: pip install -r requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
       - run: python -m pytest -v
 
   docker:

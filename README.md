@@ -82,7 +82,7 @@ No AI service is called in this version.
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn app.main:app --port 7860
 ```
 

@@ -1,0 +1,8 @@
+# Everything the app needs, plus what tests and tools need.
+# Kept out of requirements.txt so the deployed function stays small (faster cold start).
+-r requirements.txt
+pytest==9.2.0
+# Draws the synthetic test bills (tools/make_bill_images.py).
+pillow==13.0.0
+# Used by FastAPI's TestClient (Starlette 1.10 deprecates plain httpx).
+httpx2==2.18.1
