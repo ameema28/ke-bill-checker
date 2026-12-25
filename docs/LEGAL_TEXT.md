@@ -16,6 +16,12 @@ On the page since M2 slice C (25 Dec 2026), in the same change that pointed the 
 
 The page also links to the README, which holds the links to both services' data policies.
 
+## Correction form and checks (F3, shown from 0.5.0)
+Shown above the correction form, after a bill has been read. Text written 25 Dec 2026. A test compares every line below with the page (`tests/integration/test_page_f3.py`).
+
+- Your corrections are sent to our server for the checks and are not saved.
+- Rates are not compared with the official tariff yet.
+
 ## Privacy note, TEST VERSION (F1) — no longer shown
 Shown from F1 until M2 slice C, while uploads were only checked for type and size. Kept for the record.
 
