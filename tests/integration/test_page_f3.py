@@ -309,6 +309,16 @@ CASES = {
 }
 
 
+# Replies from Vercel itself (not our JSON) and the sentence each one gets.
+PLATFORM_STATUSES = [413, 429, 504, 500]
+PLATFORM_SENTENCES = [
+    "The file is too large. The limit is 4 MB.",
+    "Too many bills from this connection in a short time. Please wait 10 minutes and try again.",
+    "Reading your bill took too long. Please try again in a few minutes.",
+    "Something went wrong. Please try again.",
+]
+
+
 def node_or_skip() -> str:
     node = shutil.which("node")
     if node is None:
@@ -332,6 +342,8 @@ def helper_results(page, tmp_path_factory) -> dict:
         + "\nconst results = {};"
         + "\nfor (const name of Object.keys(inputs)) {"
         + " results[name] = inputs[name].map(function (x) { return helpers[name](x); }); }"
+        + "\nresults.messageForPlatformReply = " + json.dumps(PLATFORM_STATUSES)
+        + ".map(function (status) { return messageForPlatformReply(status, \"4\"); });"
         + "\nconsole.log(JSON.stringify(results));"
     )
     path = tmp_path_factory.mktemp("node") / "helpers.js"
@@ -363,3 +375,7 @@ def test_error_messages_say_what_to_write(helper_results):
     assert helper_results["normaliseMonth"][5] == {"error": "Please write it like Sep-26."}
     assert helper_results["parseNumber"][10] == {"error": "Please write a number, like 12020.24."}
 
+
+def test_platform_replies_get_plain_sentences(helper_results):
+    # 429 without our JSON comes from the Vercel firewall rule on reading bills.
+    assert helper_results["messageForPlatformReply"] == PLATFORM_SENTENCES

@@ -219,6 +219,22 @@
       const text = value.toFixed(Math.min(4, Math.max(2, decimals)));
       return /^-0\.0+$/.test(text) ? text.slice(1) : text;
     }
+
+    // A reply that is not our JSON comes from the hosting platform (Vercel):
+    // 413 = body over its own limit, 429 = the firewall rule on reading
+    // bills (per connection), 504 = the request ran too long.
+    function messageForPlatformReply(status, maxUploadMb) {
+      if (status === 413) {
+        return "The file is too large. The limit is " + maxUploadMb + " MB.";
+      }
+      if (status === 429) {
+        return "Too many bills from this connection in a short time. Please wait 10 minutes and try again.";
+      }
+      if (status === 504) {
+        return "Reading your bill took too long. Please try again in a few minutes.";
+      }
+      return "Something went wrong. Please try again.";
+    }
     // --- end of pure helpers ---
 
     const uploadForm = document.getElementById("upload-form");
@@ -384,7 +400,7 @@
         // A reply that is not our JSON comes from the hosting platform, not
         // from our app: Vercel answers a body over its own limit with 413,
         // and a request that ran too long with 504.
-        statusLine.textContent = messageForPlatformReply(response.status);
+        statusLine.textContent = messageForPlatformReply(response.status, maxUploadMb);
         return false;
       }
 
@@ -393,16 +409,6 @@
         return false;
       }
       return showReading(reply);
-    }
-
-    function messageForPlatformReply(status) {
-      if (status === 413) {
-        return "The file is too large. The limit is " + maxUploadMb + " MB.";
-      }
-      if (status === 504) {
-        return "Reading your bill took too long. Please try again in a few minutes.";
-      }
-      return "Something went wrong. Please try again.";
     }
 
     function messageForError(status, reply) {
