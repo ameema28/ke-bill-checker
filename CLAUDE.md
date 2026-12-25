@@ -72,7 +72,9 @@ M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) is live as 0.
 /api/v1/bills/check, pure checks in app/services/checks.py, editable form and report on the page.
 Live checks 17, 18, 19, 21 passed; 20 (phone) postponed.
 M4 (F4: R1-R2, tariff file tariffs/ke_residential.yaml, expected vs charged, ADR-020) is in progress
-on feat/m4-tariff, version 0.6.0 at the end of slice 2. Next: slice 1 (logic + API), then slice 2 (page).
+on feat/m4-tariff, version 0.6.0: slice 1 (tariff file, app/services/tariff.py and rates.py, API
+fields `tariff` and `comparison`) approved with 3 fixes; slice 2 (page, README, DEPLOY checks 22-27,
+Vercel firewall steps) awaiting review. Next: merge, live checks 22-27, firewall rule, then F5.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history

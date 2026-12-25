@@ -5,9 +5,11 @@
 # (app/services/tariff.py); a mistake here stops the app, and a test loads
 # this file, so CI catches it first.
 #
-# Every number below was compared with the official PDF by Amy on 25 Dec 2026
-# (see tariffs/SOURCES.md). Never edit a version that is in use: a new SRO gets
-# a NEW version below, with its own bill months and source.
+# Every rate and fixed charge below was compared with the official PDF by Amy on
+# 25 Dec 2026 (page 20). The 5 kW limit comes from page 15, which was read by an
+# AI assistant and not confirmed by Amy (see tariffs/SOURCES.md).
+# Never edit a version that is in use: a new SRO gets a NEW version below, with
+# its own bill months and source.
 #
 # Bill months (first_bill_month, last_bill_month, both included):
 # - Apr-26: the SRO is notified "immediately" on 12 Feb 2026, and page 1 gives
