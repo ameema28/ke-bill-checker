@@ -40,6 +40,9 @@ jobs:
       TEST_DATABASE_URL: postgresql://test:ci-throwaway-password@localhost:5432/ke_test
       # Here the Postgres tests must run: a skip becomes a failure.
       POSTGRES_TESTS_REQUIRED: "1"
+      # The page's helpers are tested with Node (preinstalled on ubuntu-latest):
+      # here a missing Node fails the run instead of skipping those tests.
+      NODE_TESTS_REQUIRED: "1"
 
     steps:
       - uses: actions/checkout@v7

@@ -1,4 +1,4 @@
-"""The page after F2: privacy text, the form, waiting and result texts, safe DOM use.
+"""The page after F2: privacy text, the upload form, waiting texts, safe DOM use.
 
 The page's script runs only in a browser, so these tests read the HTML the
 server sends. AC13 in docs/REQUIREMENTS.md, section F2.
@@ -72,48 +72,12 @@ def test_form_sends_the_bill_to_extract(page):
 def test_page_has_the_waiting_and_result_texts(page):
     assert "Reading your bill... this can take up to a minute." in page
     assert "Read by AI. Please compare these numbers with your bill." in page
-    assert "Not found on the bill" in page
     # The button is disabled while waiting, so a double click costs one call.
-    assert "button.disabled = true" in page
+    assert "readButton.disabled = true" in page
 
 
-def test_page_explains_the_dash(page):
-    assert "A dash (–) means no value was found there." in page
-    assert 'const DASH = "–";' in page
-
-
-def test_blank_meter_mdi_shows_a_dash(page):
-    # Meter columns: register, previous, current, units, MDI. Only MDI gets the dash.
-    assert '["text", "text", "text", "text", "dash"]' in page
-
-
-def test_charges_and_taxes_format_only_the_amount_as_money(page):
-    # Columns: label, units, rate, amount. Rates such as 0.5194 must stay as
-    # printed, so the Rate column is "dash", never "money".
-    assert page.count('["text", "dash", "dash", "money"]') == 2
-
-
-def test_totals_and_subtotals_are_money(page):
-    assert 'fieldTable("Totals (Rs)", "money",' in page
-    assert 'fieldTable("Bill details", "text",' in page
-    assert 'addCell(tableRow, "td", totalRow[1], "money")' in page
-
-
-def test_money_format_does_not_depend_on_the_browser_locale(page):
-    # en-IN would group 120000 as 1,20,000.00; a fixed locale keeps 120,000.00.
-    assert 'new Intl.NumberFormat("en-US"' in page
-    assert "minimumFractionDigits: 2" in page
-    assert "maximumFractionDigits: 2" in page
-    # -0 and -0.001 show as 0.00, not -0.00.
-    assert 'signDisplay: "negative"' in page
-    assert "toLocaleString" not in page
-
-
-def test_a_missing_amount_is_never_shown_as_zero(page):
-    # The missing check runs before formatMoney, so null never reaches it.
-    missing_check = page.index("if (missing) {")
-    money_call = page.index("formatMoney(value) : String(value)")
-    assert missing_check < money_call
+# The read-only result tables (dash, money columns) were replaced by the F3
+# correction form in 0.5.0; their tests moved to test_page_f3.py.
 
 
 @pytest.mark.parametrize(
@@ -136,5 +100,3 @@ def test_page_never_writes_html_from_strings(page):
 
 def test_page_fits_a_phone(page):
     assert 'name="viewport" content="width=device-width, initial-scale=1"' in page
-    # Wide tables scroll inside their own box instead of widening the page.
-    assert "overflow-x: auto" in page
