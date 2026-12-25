@@ -178,6 +178,25 @@ def test_wrong_type_names_the_field_but_not_the_value(client):
     assert "PRIVATE-WORDS-11" not in response.text
 
 
+def test_bill_month_in_another_format_says_how_to_write_it(client):
+    response = send(client, bill=invented_bill(bill_month="Sept 2026"))
+
+    assert_error(response, 422, "invalid_request")
+    assert message_of(response) == "Bill month is not valid. Please write it like Sep-26."
+
+
+def test_usage_month_in_another_format_says_how_to_write_it(client):
+    bill = invented_bill(usage_history=[{"month": "Jan-26", "units": 100},
+                                        {"month": "02/2026", "units": 120}])
+
+    response = send(client, bill=bill)
+
+    assert_error(response, 422, "invalid_request")
+    assert message_of(response) == (
+        "Usage history, row 2: month is not valid. Please write it like Sep-26.")
+    assert "02/2026" not in response.text
+
+
 def test_number_with_commas_is_a_wrong_type(client):
     # The page removes commas before sending; the API does not guess.
     response = send(client, bill=invented_bill(current_month_total="6,040.00"))

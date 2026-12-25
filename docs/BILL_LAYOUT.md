@@ -1,6 +1,6 @@
 # BILL_LAYOUT.md — K-Electric residential bill spec (SOURCE OF TRUTH for extraction)
 
-Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 Nov 2026. Personal values deliberately NOT recorded. Updated 8 Dec 2026: input formats, refusal list synced, tariff sources. Updated 25 Dec 2026 from 3 more real bills: ToU labels, FCA units, small dues (A4).
+Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 Nov 2026. Personal values deliberately NOT recorded. Updated 8 Dec 2026: input formats, refusal list synced, tariff sources. Updated 25 Dec 2026 from 3 real bills: ToU labels, FCA units, small dues (A4).
 
 ## Hard rules
 - Only fields listed under "EXTRACT" are extracted. Nothing else.

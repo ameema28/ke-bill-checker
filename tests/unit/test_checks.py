@@ -471,7 +471,8 @@ def test_a5_zero_surcharge_on_zero_charges_is_checked():
 
 
 @pytest.mark.parametrize("mode, status", [
-    ("NORM", OK), (" norm ", OK), ("AVG", WARN), ("", WARN), (None, CANT_CHECK),
+    ("NORM", OK), (" norm ", OK), ("AVG", WARN), (None, CANT_CHECK),
+    ("", CANT_CHECK), ("   ", CANT_CHECK),  # blank is missing, not "another value"
 ])
 def test_m1_bill_charge_mode(mode, status):
     result = checks.check_m1(bill(setter(bill_charge_mode=mode)))

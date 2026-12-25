@@ -43,6 +43,10 @@ async def handle_app_error(request: Request, error: AppError) -> JSONResponse:
     return response
 
 
+# Fields written as a short month, e.g. "Sep-26" (bill month, usage history month).
+MONTH_FIELDS = frozenset({"bill_month", "month"})
+
+
 def describe_location(location: tuple) -> str:
     """Name a field in plain words, from where Pydantic says it is.
 
@@ -89,6 +93,11 @@ def check_request_message(errors: list[dict]) -> str:
         if parent in ((), ("body",)):
             return "The request has a field we do not accept."
         return f"The request has a field we do not accept (in {describe_location(parent)})."
+    if location[-1] in MONTH_FIELDS:
+        # The one format people cannot guess: say it.
+        if kind == "missing":
+            return f"{describe_location(location)} is missing. Please write it like Sep-26."
+        return f"{describe_location(location)} is not valid. Please write it like Sep-26."
     if kind == "missing":
         return f"{describe_location(location)} is missing."
     return f"{describe_location(location)} is not valid. Please correct it and try again."

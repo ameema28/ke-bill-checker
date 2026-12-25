@@ -321,10 +321,11 @@ def check_a5(bill: BillRecord) -> CheckResult:
 def check_m1(bill: BillRecord) -> CheckResult:
     """M1: Bill Charge Mode is NORM (a normal meter reading).
 
-    Examples: "NORM" or " norm " -> ok; "AVG" -> warn; None -> cant_check.
+    Examples: "NORM" or " norm " -> ok; "AVG" -> warn; None, "" or "   " -> cant_check.
     """
     mode = bill.bill_charge_mode
-    if mode is None:
+    if mode is None or not mode.strip():
+        # A blank box means the value is missing, not that it is something else.
         status = CANT_CHECK
     elif mode.strip().upper() == "NORM":
         status = OK

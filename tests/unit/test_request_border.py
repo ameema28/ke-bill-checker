@@ -122,6 +122,14 @@ def test_unsafe_number_message():
          "The request is not valid JSON."),
         ({"type": "missing", "loc": ("body",), "input": None},
          "The request must be a JSON object with document_type and bill."),
+        ({"type": "string_pattern_mismatch", "loc": ("body", "bill", "bill_month"),
+          "input": "PRIVATE-7"},
+         "Bill month is not valid. Please write it like Sep-26."),
+        ({"type": "string_pattern_mismatch",
+          "loc": ("body", "bill", "usage_history", 3, "month"), "input": "PRIVATE-7"},
+         "Usage history, row 4: month is not valid. Please write it like Sep-26."),
+        ({"type": "missing", "loc": ("body", "bill", "usage_history", 0, "month"), "input": {}},
+         "Usage history, row 1: month is missing. Please write it like Sep-26."),
     ],
 )
 def test_check_request_message_never_repeats_value_or_unknown_name(error, message):
