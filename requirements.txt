@@ -12,3 +12,11 @@ pydantic-settings==2.16.4
 sqlalchemy==2.1.10
 # Postgres driver; the binary build bundles libpq, so the host needs no system packages.
 psycopg[binary]==3.3.11
+# AI services that read the bill (F2, ADR-018). Imported only inside the
+# provider adapters, so pages and /health do not load them.
+google-genai==3.12.0
+anthropic==2.25.0
+# Counts the pages of an uploaded PDF before any AI call. Pure Python.
+pypdf==7.4.2
+# Time-zone data, so ZoneInfo("Asia/Karachi") works on Windows and on any Linux image.
+tzdata==2026.6

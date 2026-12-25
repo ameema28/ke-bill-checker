@@ -13,6 +13,7 @@ from starlette.formparsers import MultiPartParser
 
 from app.core.config import Settings
 from app.core.limits import (
+    EXTRACT_PATH,
     MULTIPART_OVERHEAD_BYTES,
     UPLOAD_PATH,
     UploadSizeLimitMiddleware,
@@ -66,7 +67,7 @@ def test_health_returns_ok_and_version(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.3.0"}
+    assert response.json() == {"status": "ok", "version": "0.4.0"}
 
 
 def test_health_works_without_database_url():
@@ -91,10 +92,9 @@ def test_home_page_has_form_and_legal_text(client):
     # AC14: one banner carries both warnings.
     assert page.count("not affiliated with K-Electric") == 1
     assert "not financial or legal advice" in page
-    # AC14: the privacy note describes only what the test version does.
-    assert "Your bill stays private." in page
-    assert "It is not sent to any AI service" in page
-    assert "Google Gemini" not in page  # arrives with extraction (F2)
+    # The privacy note itself is the F2 text since slice C (tests/integration/test_page_f2.py).
+    assert "What happens to your bill" in page
+    assert "Your bill stays private." not in page  # old heading, replaced 25 Dec 2026
     assert "This report checks" not in page  # arrives with the report (F4)
     assert "{rules_as_of}" not in page  # no unfilled placeholder
     # The page states the limit the server really enforces.
@@ -145,8 +145,12 @@ def test_upload_gate_stays_below_vercel_body_limit():
     assert largest_request_we_accept < VERCEL_BODY_LIMIT_BYTES
 
 
-def test_oversized_content_length_returns_413_without_reading_body():
-    # Call the middleware directly, so we can watch whether the body is read.
+def run_gate_alone(path, headers):
+    """Send one request straight to the size gate and return what it replied.
+
+    The app behind the gate and the body both fail the test if touched, so a
+    reply here proves the gate answered from the headers alone.
+    """
     async def app_must_not_run(scope, receive, send):
         raise AssertionError("the request reached the app")
 
@@ -159,19 +163,44 @@ def test_oversized_content_length_returns_413_without_reading_body():
         sent_messages.append(message)
 
     middleware = UploadSizeLimitMiddleware(app_must_not_run, MAX_BYTES)
-    too_big = str(MAX_BYTES + 65_536 + 1).encode()
-    scope = {
-        "type": "http",
-        "method": "POST",
-        "path": UPLOAD_PATH,
-        "headers": [(b"content-length", too_big)],
-    }
-
+    scope = {"type": "http", "method": "POST", "path": path, "headers": headers}
     asyncio.run(middleware(scope, body_must_not_be_read, record_reply))
+    return sent_messages
+
+
+# Both paths are written out (not read from GUARDED_PATHS), so removing one
+# from the gate makes this test fail.
+@pytest.mark.parametrize("path", [UPLOAD_PATH, EXTRACT_PATH], ids=["upload", "extract"])
+def test_oversized_content_length_returns_413_without_reading_body(path):
+    too_big = str(MAX_BYTES + 65_536 + 1).encode()
+
+    sent_messages = run_gate_alone(path, [(b"content-length", too_big)])
 
     assert sent_messages[0]["status"] == 413
     assert b'"file_too_large"' in sent_messages[1]["body"]
     assert b"The limit is 4 MB." in sent_messages[1]["body"]
+
+
+@pytest.mark.parametrize("path", [UPLOAD_PATH, EXTRACT_PATH], ids=["upload", "extract"])
+def test_missing_content_length_is_refused_by_the_gate_alone(path):
+    sent_messages = run_gate_alone(path, [])
+
+    assert sent_messages[0]["status"] == 411
+    assert b'"length_required"' in sent_messages[1]["body"]
+
+
+def test_gate_lets_other_paths_through_untouched():
+    # /health has no body and no Content-Length; the gate must not ask for one.
+    reached = []
+
+    async def app(scope, receive, send):
+        reached.append(scope["path"])
+
+    middleware = UploadSizeLimitMiddleware(app, MAX_BYTES)
+    scope = {"type": "http", "method": "GET", "path": "/health", "headers": []}
+    asyncio.run(middleware(scope, None, None))
+
+    assert reached == ["/health"]
 
 
 def test_oversized_upload_through_the_whole_app_returns_413(client):

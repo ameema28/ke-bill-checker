@@ -3,6 +3,7 @@
   "regions": ["sin1"],
   "functions": {
     "app/main.py": {
+      "maxDuration": 90,
       "excludeFiles": "{tests/**,eval/**,tools/**,docs/**,migrations/**,alembic.ini,.github/**,CLAUDE.md}"
     }
   }

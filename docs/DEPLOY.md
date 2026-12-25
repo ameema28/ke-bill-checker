@@ -8,14 +8,33 @@ Replace `<GITHUB_USER>` and `<URL>` with your own values.
 
 ## 1. Run with Docker on your own PC (optional)
 
-Start Docker Desktop first.
+Start Docker Desktop first, then run these in PowerShell from the repository folder.
+
+**Without settings** (page and `/health` only; **Read my bill** answers 503 `database_unavailable`):
 
 ```powershell
 docker build -t ke-bill-checker .
 docker run --rm -p 7860:7860 ke-bill-checker
 ```
 
-Open http://localhost:7860/health. Stop the container with Ctrl+C.
+**With your settings** (really reads a bill):
+
+```powershell
+docker build -t ke-bill-checker .
+docker run --rm -p 7860:7860 --env-file .env ke-bill-checker
+```
+
+Open http://localhost:7860 (or http://localhost:7860/health). Stop the container with Ctrl+C.
+
+- `--env-file .env` makes Docker read your local `.env` (git-ignored) and pass each line to the app as an
+  environment variable. The app itself never reads `.env`. The values never appear in the command or the
+  image: `.dockerignore` keeps `.env` out of the build.
+- The app needs `DATABASE_URL` (Neon's **pooled** string, or a local Postgres where migration 0002 has run)
+  and at least one of `GEMINI_API_KEY` and `ANTHROPIC_API_KEY`.
+- Write the values **without quotes**: `--env-file` keeps quotes as part of the value.
+- Inside the Linux container psycopg loads normally, so this works on a PC where Windows blocks its DLL.
+- **Each local read is a real, paid AI call.** With Neon's `DATABASE_URL`, it is logged in the same
+  `request_log` table and counts against the same daily cap as the live app.
 
 ## 2. Push to GitHub
 
@@ -49,14 +68,41 @@ After the first deploy:
 ## 4. Environment variables and secrets
 
 - **M1:** none.
-- **M2:** add these by hand under **Settings → Environment Variables** (Production), then redeploy:
-  - `DATABASE_URL`: the **pooled** connection string from your existing Neon project (Singapore). Its host
-    contains `-pooler`.
-  - `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`.
+- **M2:** add these by hand under **Settings → Environment Variables**. For each one, tick **Production
+  only** and untick Preview and Development:
+
+  | Name | Value | Sensitive |
+  |---|---|---|
+  | `DATABASE_URL` | the **pooled** connection string of the Neon project (Singapore); its host contains `-pooler` | yes |
+  | `GEMINI_API_KEY` | the Gemini key | yes |
+  | `ANTHROPIC_API_KEY` | the Claude key (the trainer agreed on 24 Dec 2026, ADR-009) | yes |
+
+  Why Production only: every branch push makes a preview deployment. With the keys there, a preview could
+  spend real money, and it could write test traffic into the live request log. Without them, a preview
+  answers 503 on **Read my bill**, which is what we want.
+- Leave the other settings at their defaults (`DAILY_COST_CAP_USD=0.50`, `MAX_CALLS_PER_MINUTE=10`,
+  models, timeouts). They are in `app/core/config.py`; set a variable only to change one.
+- A new or changed variable only takes effect after the next deployment (**Deployments → … → Redeploy**,
+  or the next push to `main`).
 - Never put a value in git, `vercel.json`, the Dockerfile or the CI file. `.env.example` lists the names
-  with placeholders only.
+  with placeholders only. The one exception is the CI test database's password (`ci-throwaway-password`):
+  that Postgres exists only inside one CI job, on localhost, and holds no real data.
 - `DATABASE_URL_UNPOOLED` (Neon's direct host) is only for migrations from your laptop (section 6). It is
   not set on Vercel.
+
+### 4a. Going-live order for F2 (do it in this order)
+
+1. **CI green** on `feat/m2-extraction` (both jobs; the Postgres tests run there on `postgres:18`).
+2. **Migrate Neon first** (section 6: dry run 6a, then 6b; `alembic current` → `0002 (head)`). If the
+   route went live before the table existed, every read would fail safely with 503
+   `database_unavailable`, but nothing would work.
+3. **Set the three variables** above (Production only). The current production version ignores them, so
+   this is safe before the merge.
+4. **Merge to `main`** (pull request). Vercel deploys it, with the new variables and `maxDuration` 90 s from
+   `vercel.json`.
+5. **Run the live checks** in section 5 (checks 1–2 and 10–16), and write the results into the table there.
+6. If something is wrong: **Instant Rollback** (section 9). The table and the variables can stay; the old
+   version does not use them.
 
 ## 5. Check the live link
 
@@ -64,8 +110,8 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.3.0"}`; the `x-vercel-id` header mentions `sin1` |
-| 2 | Open `https://<URL>/` in a browser | banner, privacy note, "up to 4 MB" |
+| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.4.0"}` (0.3.0 before F2); the `x-vercel-id` header mentions `sin1` |
+| 2 | Open `https://<URL>/` in a browser | banner, privacy note (the F2 text from `docs/LEGAL_TEXT.md` since 0.4.0), "up to 4 MB" |
 | 3 | `curl.exe -F "file=@dev-01.jpg" https://<URL>/api/v1/bills/upload` (from `tools/make_bill_images.py`) | 200, `"accepted":true` |
 | 4 | A `.txt` file renamed to `.jpg` | 415 `unsupported_type` |
 | 5 | `fsutil file createnew big42.jpg 4404019`, then upload it (4.2 MB) | 413 `file_too_large` in **our** JSON shape |
@@ -73,6 +119,23 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 | 7 | `curl.exe -H "Transfer-Encoding: chunked" -F "file=@dev-01.jpg" https://<URL>/api/v1/bills/upload` | Probably cannot reach our 411: Vercel's proxy likely receives the whole body and adds a Content-Length, so expect 200. The 411 is covered by tests. Write the result below. |
 | 8 | Wait more than 15 minutes, then `curl.exe -o NUL -s -w "%{time_total}" https://<URL>/health` | note the cold-start time |
 | 9 | Vercel → Project → **Logs** | our lines contain only `request_id`, method, path, status, `latency_ms`, `size_bytes`, `file_type`; searching for the uploaded file name finds nothing |
+
+**Extraction checks (from 0.4.0).** Each read in checks 10, 13 and 14 is a real, paid call. Run them once,
+not in a loop. To see the request log, use Neon's **SQL Editor** (in the browser):
+`SELECT id, created_at, provider, model, outcome, latency_ms, input_tokens, output_tokens, cost_usd FROM request_log ORDER BY id DESC LIMIT 10;`
+
+| # | Check | Expected |
+|---|---|---|
+| 10 | `curl.exe -F "file=@dev-01.png" https://<URL>/api/v1/bills/extract` | 200 with `"document_type":"ke_bill"`, a `bill` object and `"read_by":"gemini"`; one new `request_log` row with outcome `ok`, tokens and a cost |
+| 11 | Make a blank 4-page PDF (venv active): `python -c "from pypdf import PdfWriter; w = PdfWriter(); [w.add_blank_page(width=200, height=200) for _ in range(4)]; w.write('four.pdf')"`, then `curl.exe -F "file=@four.pdf" https://<URL>/api/v1/bills/extract` | 422 `too_many_pages`; **no** new `request_log` row |
+| 12 | A `.txt` file renamed to `.jpg`, sent to `/extract` | 415 `unsupported_type`; no new row |
+| 13 | On the page, choose `dev-01.png` and double-click **Read my bill** | the button greys out with "Reading your bill... this can take up to a minute."; the tables appear with "Read by AI. Please compare these numbers with your bill." and "Read by: Google Gemini"; **exactly one** new row |
+| 14 | Same on a phone (mobile data or Wi-Fi) | page readable without zooming; tables scroll sideways inside their box |
+| 15 | Vercel → **Logs** after check 10 | an `extraction_call provider=gemini ... outcome=ok` line with tokens and cost; no file name, no figure from the bill (search for `Sep-26` and `12020.24`: nothing), no key |
+| 16 | Note the time check 10 took (`curl.exe -o NUL -s -w "%{time_total}" -F "file=@dev-01.png" https://<URL>/api/v1/bills/extract`) | well under 90 s (`maxDuration`); write it below |
+
+The exact number of matching fields for dev-01 (F2 AC15) is recorded with `tools/try_extract.py`, run by
+hand; it is not part of these checks.
 
 ### Live check results (24 Dec 2026)
 
@@ -108,25 +171,68 @@ FUNCTION_PAYLOAD_TOO_LARGE
 Files between 4 MB and 4.5 MB reach our gate and get our JSON 413 (check 5). The page copes with both
 (`app/templates/index.html` shows "The file is too large" when a 413 reply is not JSON).
 
+### Extraction check results (0.4.0)
+
+Not yet run: F2 goes live with the steps in section 4a.
+
+| # | Check | Result |
+|---|---|---|
+| 10 | Read `dev-01.png` through the API | not yet measured |
+| 11 | 4-page PDF | not yet measured |
+| 12 | Fake `.jpg` on `/extract` | not yet measured |
+| 13 | Double click on the page | not yet measured |
+| 14 | Phone | not yet measured |
+| 15 | Vercel logs after a read | not yet measured |
+| 16 | Time for one read | not yet measured |
+
 ## 6. Database migrations (from M2)
 
 Migrations run **from your laptop**, never when the app starts. On Vercel they would run again on every
 cold start, several at the same time.
+
+| Revision | What it does |
+|---|---|
+| `0001` | Empty baseline. Only creates Alembic's own `alembic_version` table. |
+| `0002` | Creates `request_log` (one row per AI try) and its index `ix_request_log_created_at`. |
+
+**Why through Docker.** On a Windows PC with Application Control, the DLL inside `psycopg-binary` is blocked,
+so Alembic cannot connect from Windows itself. Inside a Linux container (`python:3.12-slim`, the same Python as
+Vercel) psycopg loads normally. The repository is mounted **read-only** (`:ro`), so the container cannot change
+your files, and `--rm` deletes the container afterwards.
+
+**Where the password comes from.** `migrations/env.py` reads `DATABASE_URL_UNPOOLED` from the `.env` file in
+the mounted folder. The password is therefore never typed in the command and never lands in your shell
+history. (`.dockerignore` keeps `.env` out of *built images*; a bind mount like this one shows the folder as it
+is, but only to this short-lived local container.)
+
+Run these in PowerShell from the repository folder, with Docker Desktop running. The first run downloads the
+packages (a few minutes on a slow connection; `PIP_DEFAULT_TIMEOUT=120` stops pip from giving up early).
+
+### 6a. Dry run: print the SQL, touch no database
+
+Needs no `.env`, no connection string and no password: offline mode only needs the SQL dialect.
+
+```powershell
+docker run --rm -v "${PWD}:/repo:ro" -w /repo -e PYTHONDONTWRITEBYTECODE=1 -e PIP_ROOT_USER_ACTION=ignore -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PIP_DEFAULT_TIMEOUT=120 python:3.12-slim sh -c "pip install -q -r requirements-dev.txt && alembic upgrade head --sql"
+```
+
+Check the output: `CREATE TABLE request_log (...)`, `CREATE INDEX ix_request_log_created_at`, and
+`UPDATE alembic_version SET version_num='0002'`.
+
+### 6b. Apply the migrations to Neon
 
 1. In your local `.env` (git-ignored), set `DATABASE_URL_UNPOOLED` to Neon's **direct** connection string
    (host without `-pooler`). If it is missing, Alembic falls back to `DATABASE_URL`.
 2. Run:
 
 ```powershell
-alembic upgrade head      # apply all migrations
-alembic current           # show which revision the database is at
+docker run --rm -v "${PWD}:/repo:ro" -w /repo -e PYTHONDONTWRITEBYTECODE=1 -e PIP_ROOT_USER_ACTION=ignore -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PIP_DEFAULT_TIMEOUT=120 python:3.12-slim sh -c "pip install -q -r requirements-dev.txt && alembic upgrade head && alembic current"
 ```
 
-Revision `0001` is empty. It only creates Alembic's own `alembic_version` table.
+`alembic current` should print `0002 (head)`.
 
-Known issue on Windows with Application Control: the DLL inside `psycopg-binary` may be blocked, and then
-Alembic cannot connect from that PC. A workaround is needed before M2, for example installing PostgreSQL's
-client library (libpq) or running Alembic in a Linux container.
+Never run `alembic downgrade` on Neon unless you mean it: downgrading below `0002` deletes the request log
+and with it today's spending record. Downgrades are tested on the throwaway CI database instead.
 
 ## 7. Logs
 
@@ -140,7 +246,10 @@ off; it is mentioned in the README.
 - Neon's free database also goes to sleep after about 5 minutes idle. That is why `/health` never touches
   the database.
 - Request bodies above 4.5 MB are refused by Vercel. Our own limit is 4 MB.
-- A request may run for at most 300 seconds.
+- A request may run for at most 300 seconds on Hobby. `vercel.json` lowers this to **90 s** (`maxDuration`)
+  for our function. The AI chain stops itself after 60 s, and the rest covers the upload, the PDF page
+  count and the database steps (a test keeps `maxDuration` above the 60 s budget). If Vercel still stops
+  a request, it answers with its own 504, which is not our JSON; the page shows "took too long".
 - The disk is read-only except `/tmp`, which is temporary. The app writes nothing to disk.
 
 ## 9. Rollback

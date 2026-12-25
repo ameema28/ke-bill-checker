@@ -1,5 +1,6 @@
 # Continuous integration: GitHub runs these jobs on a fresh machine for every
 # push and pull request. No secrets are needed: the tests call no outside service.
+# The only database is a throwaway Postgres container that lives for one job.
 name: CI
 
 on:
@@ -13,6 +14,33 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+
+    # A real Postgres for tests/postgres (request log, limits, migrations).
+    # Same major version as Neon (Postgres 18.7, checked 24 Dec 2026). If
+    # Neon moves to a new major version, change this line too.
+    # Deleted when the job ends.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: test
+          # Not a secret: this database exists only inside this job, on localhost.
+          POSTGRES_PASSWORD: ci-throwaway-password
+          POSTGRES_DB: ke_test
+        ports:
+          - 5432:5432
+        # GitHub waits until this check passes before running the steps.
+        options: >-
+          --health-cmd "pg_isready -U test -d ke_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      TEST_DATABASE_URL: postgresql://test:ci-throwaway-password@localhost:5432/ke_test
+      # Here the Postgres tests must run: a skip becomes a failure.
+      POSTGRES_TESTS_REQUIRED: "1"
+
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -23,7 +51,8 @@ jobs:
             requirements.txt
             requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -v
+      # -rs lists the reason for every skip in the summary.
+      - run: python -m pytest -v -rs
 
   docker:
     runs-on: ubuntu-latest

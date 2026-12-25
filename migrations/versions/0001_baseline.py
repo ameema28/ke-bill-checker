@@ -1,7 +1,7 @@
 """Baseline: an empty database with no tables yet.
 
 Running it only creates Alembic's own alembic_version table, which records
-which revision the database is at. request_log arrives in M2 as revision 0002.
+which revision the database is at. request_log follows in revision 0002.
 
 Revision ID: 0001
 Revises:

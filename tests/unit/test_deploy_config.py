@@ -30,6 +30,21 @@ def test_settings_point_at_the_real_entry_file():
     assert (REPO_ROOT / "app" / "main.py").is_file()
 
 
+def test_function_time_limit_is_above_the_extraction_budget():
+    # The chain stops itself after EXTRACT_TOTAL_TIMEOUT_S (60 s). Vercel must
+    # allow more than that, or it would cut the request first with its own
+    # 504 (not our JSON) while a paid call may still be running. The extra
+    # time covers reading the upload, counting PDF pages and the database
+    # steps around the last call. Vercel Hobby allows at most 300 s.
+    from app.core.config import Settings
+
+    max_duration = read_vercel_config()["functions"]["app/main.py"]["maxDuration"]
+    budget = Settings().EXTRACT_TOTAL_TIMEOUT_S
+
+    assert max_duration > budget
+    assert max_duration <= 300
+
+
 def test_tests_golden_set_and_migrations_stay_out_of_the_function():
     excluded = read_vercel_config()["functions"]["app/main.py"]["excludeFiles"]
 

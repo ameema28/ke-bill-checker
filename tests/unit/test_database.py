@@ -72,14 +72,14 @@ def test_other_databases_are_left_unchanged():
     assert to_sqlalchemy_url("sqlite://") == "sqlite://"
 
 
-def test_engine_uses_nullpool_and_no_prepared_statements(monkeypatch):
+def test_engine_uses_nullpool_no_prepared_statements_and_a_connect_timeout(monkeypatch):
     monkeypatch.setattr(database, "create_engine", fake_create_engine)
 
     arguments = build_engine(FAKE_NEON)
 
     assert arguments["url"].startswith("postgresql+psycopg://")
     assert arguments["poolclass"] is NullPool
-    assert arguments["connect_args"] == {"prepare_threshold": None}
+    assert arguments["connect_args"] == {"prepare_threshold": None, "connect_timeout": 10}
 
 
 @pytest.mark.skipif(not psycopg_can_load(), reason="psycopg driver cannot load here")

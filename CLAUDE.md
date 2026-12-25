@@ -59,13 +59,26 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 - Final viva with an external examiner: plain names, why-comments, commit bodies, and viva
   questions at the end of every task.
 
-## Current status (24 Dec 2026)
-Scaffold + synthetic image generator done. F1 (app, upload, Docker, CI, docs) merged into main.
-M1 (Python 3.12, Vercel, 4 MB limit, Neon/Alembic scaffolding) is on feat/m1-vercel: 100 tests
-collected (99 pass on Amy's PC; 1 psycopg-driver test skips there because Windows Application
-Control blocks the psycopg-binary DLL, and it runs in CI). After merge I push to GitHub and import
-the repo in Vercel (docs/DEPLOY.md); AC11 and AC12 can only be checked then.
-Open before M2: Alembic from the laptop needs a psycopg workaround (ADR-017).
+## Current status (25 Dec 2026)
+F1 and M1 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version 0.3.0; live
+checks in docs/DEPLOY.md section 5, three still unmeasured).
+M2 (F2 extraction, ADR-018) is built on feat/m2-extraction, not yet merged or live:
+- Slice A done and reviewed: Gemini/Claude adapters, extraction chain, prices, LogStore contract
+  with InMemoryLogStore, PDF page check, tools/try_extract.py.
+- Slice B done and reviewed: request_log table (migration 0002), PostgresLogStore (advisory lock,
+  reserve/finish), Postgres tests in tests/postgres (marker "postgres"; they skip on Amy's PC,
+  where Windows Application Control blocks the psycopg DLL, and must pass in CI against a
+  postgres:18 service, the same major version as Neon's 18.7).
+- Slice C built (25 Dec 2026), awaiting review: POST /api/v1/bills/extract (size gate on both
+  bill paths, PDF page count in a worker thread, providers and log store as FastAPI
+  dependencies), page with the F2 privacy text and read-only result tables, Vercel maxDuration 90,
+  version 0.4.0, docs.
+- Going live next (docs/DEPLOY.md 4a): CI green, Neon migration 0002, Vercel variables
+  (Production only), merge, live checks 10-16. Trainer agreed to the Claude key on 24 Dec 2026
+  (ADR-009). Still open: is the Gemini key paid or free tier (privacy, ADR-018)?
+  No accuracy figure until the M5 evaluation.
+Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
+blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
 was rewritten to remove them before the first push (ADR-015).
 Golden set v1 is committed and frozen (fixes recorded in ADR-005).

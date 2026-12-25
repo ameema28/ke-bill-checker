@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.schemas import BillRecord, DocumentType
+
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
@@ -17,6 +19,18 @@ class UploadAccepted(BaseModel):
     accepted: Literal[True]
     file_type: Literal["jpeg", "png", "pdf"]
     size_bytes: int
+
+
+class BillRead(BaseModel):
+    """Reply of POST /api/v1/bills/extract.
+
+    bill is null unless document_type is "ke_bill" (another company's bill, or
+    not a bill). read_by names the AI service that read it: "gemini" or "claude".
+    """
+
+    document_type: DocumentType
+    bill: BillRecord | None
+    read_by: Literal["gemini", "claude"]
 
 
 class ErrorDetail(BaseModel):

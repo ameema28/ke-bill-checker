@@ -9,7 +9,7 @@ from logging.config import fileConfig
 from alembic import context
 from dotenv import load_dotenv
 
-from app.core.database import build_engine, to_sqlalchemy_url
+from app.core.database import build_engine
 from app.models.db import Base
 
 config = context.config
@@ -40,9 +40,13 @@ def migration_url() -> str:
 
 
 def run_migrations_offline() -> None:
-    """'alembic upgrade head --sql': print the SQL instead of running it."""
+    """'alembic upgrade head --sql': print the SQL instead of running it.
+
+    Only the SQL dialect is needed, not a database: no connection string is
+    read (not even .env), so a dry run never touches a password.
+    """
     context.configure(
-        url=to_sqlalchemy_url(migration_url()),
+        dialect_name="postgresql",
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
