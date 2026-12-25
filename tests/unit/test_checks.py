@@ -22,6 +22,7 @@ from app.services.checks import (
     combine,
     find_refusal,
     is_small_due,
+    make_part,
     run_checks,
     total,
 )
@@ -118,6 +119,29 @@ def test_close_enough(printed, expected, status):
 def test_tolerances_are_one():
     assert MONEY_TOLERANCE_RS == 1.0
     assert UNITS_TOLERANCE == 1.0
+
+
+# Raw sums that sit on or near a half cent, where rounding used to split
+# "our sum" and "difference" (fix of 25 Dec 2026).
+HALF_CENT_SUMS = [514.525, 514.5249999, 514.5250001, 514.535, 514.515, 513.525, 515.535,
+                  1.005, 2.675, 1000.005]
+
+
+@pytest.mark.parametrize("raw_expected", HALF_CENT_SUMS)
+def test_a_part_never_shows_three_numbers_that_disagree(raw_expected):
+    part = make_part("FCA Jul-26", 514.53, raw_expected, MONEY_TOLERANCE_RS)
+
+    assert part.expected == round(raw_expected, 2)
+    # The difference shown is exactly "on the bill" minus "our sum" as shown.
+    assert part.difference == round(part.printed - part.expected, 2)
+    # And the status follows the difference shown.
+    assert part.status == (OK if abs(part.difference) <= MONEY_TOLERANCE_RS else WARN)
+
+
+def test_the_example_from_the_bug_report():
+    part = make_part("FCA Jul-26", 514.53, 514.525, MONEY_TOLERANCE_RS)
+
+    assert (part.expected, part.difference) in {(514.52, 0.01), (514.53, 0.0)}
 
 
 # --- AC4: combine ---

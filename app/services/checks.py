@@ -75,13 +75,22 @@ def difference(printed: float | None, expected: float | None) -> float | None:
 
 def make_part(label: str, printed: float | None, expected: float | None,
               tolerance: float) -> CheckPart:
-    """One comparison, with its status and difference filled in."""
+    """One comparison, with its status and difference filled in.
+
+    The expected number is rounded first, and the status and the difference
+    are both computed from that rounded number. Why: with the raw number a
+    line could read "on the bill 514.53; our sum 514.52; difference 0.00"
+    (raw sum 514.525), three numbers that do not agree with each other.
+    Example: make_part("FCA", 514.53, 514.525, 1.0) -> expected 514.52 or
+    514.53, and difference is always printed - expected.
+    """
+    shown = None if expected is None else round(expected, 2)
     return CheckPart(
         label=label,
-        status=close_enough(printed, expected, tolerance),
+        status=close_enough(printed, shown, tolerance),
         printed=printed,
-        expected=None if expected is None else round(expected, 2),
-        difference=difference(printed, expected),
+        expected=shown,
+        difference=difference(printed, shown),
     )
 
 
