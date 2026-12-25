@@ -17,7 +17,7 @@ Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 N
 | Case | Detected by | App answer |
 |---|---|---|
 | Residential A1-R, non-ToU, unprotected (one "Energy" meter row) | meter_rows | IN SCOPE |
-| Residential A1-R, non-ToU, protected (rate label contains "(Protected)") | charge row label | IN SCOPE |
+| Residential A1-R, non-ToU, protected (a variable label contains the word "protected", any case, not un-/non-protected; ADR-020) | charge row label | IN SCOPE |
 | ToU meter ("Energy - Off Peak" / "Energy - Peak") | `is_tou` | Refusal `tou`: "Time-of-use bills aren't supported yet" |
 | No. of Month(s) > 1 | `no_of_months` | Refusal `multi_month`: "Multi-month bills aren't supported yet" |
 | Another company's bill | `document_type = other_bill` | Refusal `not_ke` |
@@ -69,8 +69,8 @@ Only the current reading_date is shown. Previous reading date only from last mon
 | A3 | UQA units sum = total units | UQA rows, units | Can't check |
 | A4 | rows sum to Electricity Charges; taxes sum to Taxes and Duties; total; payable = total (±Rs 1), only when previous and remaining dues are both within ±Rs 1 (ADR-019) | calc rows, subtotals, dues | Can't check (also for larger dues) |
 | A5 | LPS 5%/10% = 5%/10% of "Electricity Charges" (subtotal before taxes), ±Rs 1; payable with LPS = payable within due date + LPS (confirmed on 3 real Oct-26 bills, 8 Dec 2026) | payable, LPS lines | Can't check |
-| R1 | variable rate matches official tariff for category + units + bill month | units, rate, label, bill_month | Can't check "rate rules not loaded" |
-| R2 | fixed Rs/kW matches tariff slab | sanctioned load, fixed row | Can't check |
+| R1 | each variable row's rate (4 decimals, ±0.005) and units match the official lines for category + units + bill month, paired in order; protected = benefit of one previous slab (ADR-020) | meter units, variable rows, label, bill_month, tariff code, sanctioned load | Can't check "Rate rules for this bill month are not loaded." (also: not residential, ≥ 5 kW, no units, lifeline, protected above 200) |
+| R2 | fixed Rs/kW matches the slab (±0.005); fixed kW = sanctioned load (±0.01) | sanctioned load, exactly one fixed row | Can't check |
 | P1 | protected status vs last 6 months (user-confirmed) | history, label | stretch; needs official wording first |
 | M1 | bill_charge_mode == "NORM" else Worth checking "not a normal reading" | mode | Can't check |
 | M2 | no_of_months == 1 else refusal `multi_month` | months | Can't check |

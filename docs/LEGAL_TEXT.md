@@ -33,6 +33,8 @@ Shown from F1 until M2 slice C, while uploads were only checked for type and siz
 - Please don't upload anyone else's bill without their permission.
 
 ## Report page (F4) — not shown yet
+Since F4 slice 1 the API adds this sentence to R1's message whenever the tariff was used (Amy's choice, 25 Dec 2026), so the page shows it under R1 without a duplicate: "We use the word Protected as printed on the bill. We do not check whether you qualify."
+
 This report checks the arithmetic on your bill and compares the main rates with the official tariff we have loaded. It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread). Rate rules as of {rules_as_of}; source: {source_title}. For an official answer, contact K-Electric (118) or NEPRA.
 
 ## Complaint draft note (F5)
