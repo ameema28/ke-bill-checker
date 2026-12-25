@@ -110,7 +110,7 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.4.0"}` (0.3.0 before F2); the `x-vercel-id` header mentions `sin1` |
+| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.5.0"}` (0.3.0 before F2, 0.4.0 before F3); the `x-vercel-id` header mentions `sin1` |
 | 2 | Open `https://<URL>/` in a browser | banner, privacy note (the F2 text from `docs/LEGAL_TEXT.md` since 0.4.0), "up to 4 MB" |
 | 3 | `curl.exe -F "file=@dev-01.jpg" https://<URL>/api/v1/bills/upload` (from `tools/make_bill_images.py`) | 200, `"accepted":true` |
 | 4 | A `.txt` file renamed to `.jpg` | 415 `unsupported_type` |

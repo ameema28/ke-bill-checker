@@ -68,7 +68,7 @@ def test_health_returns_ok_and_version(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.4.0"}
+    assert response.json() == {"status": "ok", "version": "0.5.0"}
 
 
 def test_health_works_without_database_url():
