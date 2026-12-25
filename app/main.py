@@ -3,6 +3,8 @@
 A factory function (instead of building everything at import time) lets each
 test create its own fresh app, with its own settings if needed.
 """
+from pathlib import Path
+
 from fastapi import FastAPI
 from starlette.formparsers import MultiPartParser
 
@@ -11,11 +13,17 @@ from app.core.config import Settings
 from app.core.errors import register_error_handlers
 from app.core.limits import MULTIPART_OVERHEAD_BYTES, RequestSizeLimitMiddleware
 from app.core.logging import RequestLogMiddleware, configure_logging
+from app.services.tariff import TARIFF_FILE, load_tariffs
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, tariff_file: Path | None = None) -> FastAPI:
     if settings is None:
         settings = Settings()
+
+    # The tariff file is read and checked once, here. A broken file raises
+    # TariffFileError, so the app does not start with wrong rates (ADR-020).
+    # tariff_file lets a test try a broken file; the app uses the real one.
+    tariffs = load_tariffs(TARIFF_FILE if tariff_file is None else tariff_file)
 
     configure_logging(settings.LOG_LEVEL)
 
@@ -34,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="KE Bill Checker (unofficial)", version=settings.APP_VERSION)
     # Stored on the app so that routes can read the same settings.
     app.state.settings = settings
+    app.state.tariffs = tariffs
 
     # The middleware added last runs first. Logging goes last so that it also
     # records the requests that the size limit refuses.
