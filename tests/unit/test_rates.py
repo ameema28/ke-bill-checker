@@ -277,6 +277,48 @@ def test_protected_bill_in_the_first_slab_has_one_line():
     assert len(report.r1.parts) == 2
 
 
+def swapped(data):
+    """The two variable rows in the other order."""
+    rows = data["charge_rows"]
+    rows[VARIABLE], rows[VARIABLE + 1] = rows[VARIABLE + 1], rows[VARIABLE]
+    return data
+
+
+def test_protected_rows_in_the_other_order_are_ok():
+    # Fix of 25 Dec 2026: the rows sorted by rate match the official lines.
+    report = run(swapped(protected_bill()))
+
+    assert report.r1.status == OK
+    assert report.r1.parts[0].label == "Variable Upto 100 Units (Protected): rate"
+
+
+def test_a_really_wrong_rate_still_warns_in_printed_order():
+    # 60 units at 9 instead of 8, printed first: sorting cannot make it ok.
+    report = run(swapped(protected_bill(second=(60, 9.0))))
+
+    assert report.r1.status == WARN
+    assert report.r1.parts[0].label == "Variable Upto 200 Units (Protected): rate"
+
+
+def test_sorting_is_used_only_when_every_part_is_ok():
+    # Swapped, and 63 units where the table gives 60 (meter 160): even sorted,
+    # one part warns, so the printed order stays.
+    report = run(swapped(protected_bill(second=(63, 8.0))))
+
+    assert report.r1.status == WARN
+    assert report.r1.parts[0].label == "Variable Upto 200 Units (Protected): rate"
+
+
+def test_dev_03_with_its_variable_rows_swapped_is_r1_ok():
+    def swap(data):
+        rows = data["charge_rows"]
+        rows[1], rows[2] = rows[2], rows[1]
+
+    report = check_rates(golden_bill("dev-03", swap), load_tariffs())
+
+    assert report.r1.status == OK
+
+
 def test_a_missing_row_gives_a_cant_check_part():
     # One row of 160 units at 8, where the table gives 100 at 5 and 60 at 8.
     report = run(protected_bill(first=(160, 8.0), second=None))

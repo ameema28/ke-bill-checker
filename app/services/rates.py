@@ -31,6 +31,7 @@ from app.services.compare import (
     OK,
     UNITS_TOLERANCE,
     WARN,
+    combine,
     make_part,
     result,
     total,
@@ -192,9 +193,51 @@ def cant_check(check_id: str, title: str, sentence: str) -> CheckResult:
 # --- R1 and R2 ---
 
 
-def check_r1(bill: BillRecord, basis: RateBasis | None, reason: str | None) -> CheckResult:
-    """R1: each variable row's rate and units against the official lines, in order.
+def pair_parts(numbered_rows: list[tuple[int, ChargeRow]],
+               lines: list[ExpectedLine]) -> list[CheckPart]:
+    """Pair (printed row number, row) with the official lines, in the order given.
 
+    Each pair gives a rate part and a units part; a row or line without a
+    partner gives one cant_check part. The printed row number names a row
+    whose label is blank.
+    Example: [(1, 100 units at 5), (2, 60 units at 8)] with the lines
+    (100, 5), (60, 8) -> four ok parts.
+    """
+    parts = []
+    for position, (numbered, line) in enumerate(zip_longest(numbered_rows, lines), start=1):
+        if numbered is None:
+            parts.append(CheckPart(label=f"Official line {position}: no matching variable row"
+                                         " on the bill",
+                                   status=CANT_CHECK, printed=None, expected=line.rate,
+                                   difference=None))
+            continue
+        number, row = numbered
+        label = row.label.strip() or f"Variable row {number}"
+        if line is None:
+            parts.append(CheckPart(label=f"{label}: no matching line in the official table",
+                                   status=CANT_CHECK, printed=row.rate, expected=None,
+                                   difference=None))
+            continue
+        parts.append(make_part(f"{label}: rate", row.rate, line.rate,
+                               RATE_TOLERANCE, RATE_DECIMALS))
+        parts.append(make_part(f"{label}: units", row.units, line.units, UNITS_TOLERANCE))
+    return parts
+
+
+def by_rate(numbered: tuple[int, ChargeRow]) -> tuple[bool, float]:
+    """Sort key: lowest rate first, rows without a rate last."""
+    rate = numbered[1].rate
+    return rate is None, 0.0 if rate is None else rate
+
+
+def check_r1(bill: BillRecord, basis: RateBasis | None, reason: str | None) -> CheckResult:
+    """R1: each variable row's rate and units against the official lines.
+
+    Rows are paired with the lines in printed order. If that gives a warning
+    but the rows sorted by rate (lowest first, like the official lines) give
+    all parts ok, the sorted order is used: the bill or the form may list a
+    protected bill's two rows the other way round. A really wrong rate still
+    warns, with the parts in printed order.
     No amounts: units x rate = amount is A2's job.
     Example: unprotected 250 units at 36.46 where the table gives 33.10 ->
     part "Variable Upto 300 Units: rate" warn, difference 3.36.
@@ -205,23 +248,12 @@ def check_r1(bill: BillRecord, basis: RateBasis | None, reason: str | None) -> C
     if not variable_rows:
         return cant_check("R1", R1_TITLE, "No variable charge row was found, so the per-unit"
                                           " rate could not be compared. " + PROTECTED_NOTE)
-    parts = []
-    for number, (row, line) in enumerate(zip_longest(variable_rows, basis.lines), start=1):
-        if row is None:
-            parts.append(CheckPart(label=f"Official line {number}: no matching variable row"
-                                         " on the bill",
-                                   status=CANT_CHECK, printed=None, expected=line.rate,
-                                   difference=None))
-            continue
-        label = row.label.strip() or f"Variable row {number}"
-        if line is None:
-            parts.append(CheckPart(label=f"{label}: no matching line in the official table",
-                                   status=CANT_CHECK, printed=row.rate, expected=None,
-                                   difference=None))
-            continue
-        parts.append(make_part(f"{label}: rate", row.rate, line.rate,
-                               RATE_TOLERANCE, RATE_DECIMALS))
-        parts.append(make_part(f"{label}: units", row.units, line.units, UNITS_TOLERANCE))
+    numbered = list(enumerate(variable_rows, start=1))
+    parts = pair_parts(numbered, basis.lines)
+    if combine([part.status for part in parts]) == WARN:
+        sorted_parts = pair_parts(sorted(numbered, key=by_rate), basis.lines)
+        if all(part.status == OK for part in sorted_parts):
+            parts = sorted_parts
 
     checked = result("R1", R1_TITLE, parts, {
         OK: "The per-unit rate matches the official table we loaded.",
