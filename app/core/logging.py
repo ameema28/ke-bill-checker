@@ -14,9 +14,14 @@ logger = logging.getLogger("ke_bill_checker")
 
 def configure_logging(log_level: str) -> None:
     logger.setLevel(log_level.upper())
-    # create_app() can run many times (each test makes an app); adding the
-    # handler only once avoids printing every line twice.
-    if not logger.handlers:
+    # Our lines also travel up to the parent loggers' handlers. On Vercel the
+    # platform puts a handler on the root logger, so adding our own as well
+    # printed every line twice (seen in live check 15, 25 Dec 2026).
+    # hasHandlers() looks at this logger AND its parents, so we add ours only
+    # when nobody would print the line (e.g. plain uvicorn on a laptop). It
+    # also stops a second handler when create_app() runs again (each test).
+    # We do not set propagate = False: pytest's caplog listens on the root.
+    if not logger.hasHandlers():
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
         logger.addHandler(handler)
