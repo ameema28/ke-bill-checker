@@ -201,13 +201,18 @@ itself is free (no AI call, no `request_log` row).
 
 ### Correction form check results (0.5.0)
 
+Run on the live link on 25 Dec 2026, after the merge of PR #2.
+
 | # | Check | Result |
 |---|---|---|
-| 17 | dev-01, no changes | not yet run |
-| 18 | reading +10, check again | not yet run |
-| 19 | dev-07 | not yet run |
-| 20 | Phone | not yet run |
-| 21 | Each log line once | not yet run |
+| 17 | dev-01, no changes | Passed. "Result: OK", all 7 checks agree |
+| 18 | Changed reading, check again | Passed. The current reading was typed as 428901 (a typo for 42901): A1 "Worth checking" first, our sum 386,260, bill 250; the other 6 checks OK; no new AI call |
+| 19 | dev-07 | Passed. A4 first, the charge rows differ by 250.00; the other 6 checks OK |
+| 20 | Phone | postponed |
+| 21 | Each log line once | Passed. Each `extraction_call` line appears once |
+
+The first 5 live reads on 25 Dec 2026 cost $0.022503 in total (from `request_log`); check 17 was a 6th
+read, not included in that sum.
 
 Before the merge, the page was run by hand in headless Chrome at 375 px against the app on this PC with the
 fake AI from the tests (not the live link). All steps above behaved as expected, plus: editing during a slow

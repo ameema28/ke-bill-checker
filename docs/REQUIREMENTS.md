@@ -51,7 +51,7 @@ Route and page: `app/api/bills.py`, `app/templates/index.html`. Integration test
 | 15 | On the live link, dev-01.png is read; the exact number of matching fields is recorded. Scoring rule (fixed before the first real call): every leaf field of the golden case counts, except `customer_type` and `installation_date`, which are not printed on the synthetic images; a non-null value in those two is listed separately as "invented". `previous_reading_date` is never scored (typed by the user) | manual + `tools/try_extract.py` |
 | 16 | All tests pass in CI, with no real AI call and no secret | CI |
 
-## F3 Correction form + arithmetic checks — FINAL (25 Dec 2026; decisions in ADR-019) — built 25 Dec 2026 (version 0.5.0); live checks pending (docs/DEPLOY.md 17–21)
+## F3 Correction form + arithmetic checks — FINAL (25 Dec 2026; decisions in ADR-019) — built 25 Dec 2026 (version 0.5.0); merged (PR #2) and live 25 Dec 2026; live checks 17, 18, 19, 21 passed, 20 postponed (docs/DEPLOY.md section 5)
 Route: `app/api/bills.py`; checks: `app/services/checks.py` (pure functions); page: `app/templates/index.html`. Slice 1 = API and checks, slice 2 = the page. Tests: `tests/unit/test_checks*.py`, `tests/unit/test_request_border.py`, `tests/integration/test_api_check.py`, `tests/integration/test_page_f3.py`.
 **US-3.1** As a KE customer, I want to fix any misread number before checking, so a reading mistake doesn't cause a false alarm.
 **US-3.2** As a KE customer, I want to see which sums on my bill agree, which are worth checking and which can't be checked, so I know where to look.
