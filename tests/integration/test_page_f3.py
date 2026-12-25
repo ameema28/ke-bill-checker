@@ -51,7 +51,7 @@ def f3_legal_lines() -> list[str]:
 def test_legal_text_has_the_f3_sentences():
     assert f3_legal_lines() == [
         "Your corrections are sent to our server for the checks and are not saved.",
-        "Rates are not compared with the official tariff yet.",
+        "We compare the per-unit rate and the fixed charge with the official tariff. Other charges and taxes are only checked as sums.",
     ]
 
 

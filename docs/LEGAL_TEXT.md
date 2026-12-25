@@ -17,10 +17,10 @@ On the page since M2 slice C (25 Dec 2026), in the same change that pointed the 
 The page also links to the README, which holds the links to both services' data policies.
 
 ## Correction form and checks (F3, shown from 0.5.0)
-Shown above the correction form, after a bill has been read. Text written 25 Dec 2026. A test compares every line below with the page (`tests/integration/test_page_f3.py`).
+Shown above the correction form, after a bill has been read. Text written 25 Dec 2026; the second line changed with F4 (0.6.0), it said "Rates are not compared with the official tariff yet." before. A test compares every line below with the page (`tests/integration/test_page_f3.py`).
 
 - Your corrections are sent to our server for the checks and are not saved.
-- Rates are not compared with the official tariff yet.
+- We compare the per-unit rate and the fixed charge with the official tariff. Other charges and taxes are only checked as sums.
 
 ## Privacy note, TEST VERSION (F1) — no longer shown
 Shown from F1 until M2 slice C, while uploads were only checked for type and size. Kept for the record.
@@ -32,10 +32,17 @@ Shown from F1 until M2 slice C, while uploads were only checked for type and siz
 - Our log keeps only technical details (request id, file size, file type, status, time taken), never your file's name or contents.
 - Please don't upload anyone else's bill without their permission.
 
-## Report page (F4) — not shown yet
-Since F4 slice 1 the API adds this sentence to R1's message whenever the tariff was used (Amy's choice, 25 Dec 2026), so the page shows it under R1 without a duplicate: "We use the word Protected as printed on the bill. We do not check whether you qualify."
+## Report page (F4, shown from 0.6.0)
+Shown under every report (not under a refusal). Draft of 21 Nov 2026, made exact for F4 on 25 Dec 2026: "the main rates" became "the per-unit rate and the fixed charge", and the sentence "Rate rules as of {rules_as_of}; source: {source_title}." became two lines of the report itself (below). A test compares every line below with the page (`tests/integration/test_page_f4.py`).
 
-This report checks the arithmetic on your bill and compares the main rates with the official tariff we have loaded. It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread). Rate rules as of {rules_as_of}; source: {source_title}. For an official answer, contact K-Electric (118) or NEPRA.
+- This report checks the arithmetic on your bill and compares the per-unit rate and the fixed charge with the official tariff we have loaded.
+- It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread).
+- For an official answer, contact K-Electric (118) or NEPRA.
+
+When a tariff was used, the report also shows, from the report's `tariff`: "Source: <source_title>" (a link, https only) and "Rules as of <date>" (e.g. 25 Dec 2026).
+When a tariff was used but the rupee comparison could not be made: "We could not work out the difference in rupees because a number or a row is missing."
+The estimate line always starts with "Estimate:". A negative difference keeps its minus sign; no word such as "undercharged" is added.
+Since F4 slice 1 the API adds this sentence to R1's message whenever the tariff was used (Amy's choice, 25 Dec 2026), so the page shows it under R1 without a duplicate: "We use the word Protected as printed on the bill. We do not check whether you qualify."
 
 ## Complaint draft note (F5)
 This draft lists only the items our checks flagged. Review it before sending. The app never sends anything for you.

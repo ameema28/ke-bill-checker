@@ -88,7 +88,7 @@ This is the text the page shows (from [docs/LEGAL_TEXT.md](docs/LEGAL_TEXT.md)):
 Above the correction form the page also says:
 
 - Your corrections are sent to our server for the checks and are not saved.
-- Rates are not compared with the official tariff yet.
+- We compare the per-unit rate and the fixed charge with the official tariff. Other charges and taxes are only checked as sums.
 
 **The AI services' data policies** (what they do with the file we send):
 
@@ -227,8 +227,13 @@ python tools/make_bill_images.py --split all --out eval/images
 
 - The AI can misread a number. Accuracy has not been measured yet (M5). The form lets you correct it; the
   checks only see the numbers in the form.
-- Only the arithmetic is checked. **Rates are not compared with the official tariff yet** (F4), so a bill
-  can add up and still use a wrong rate.
+- Only the per-unit rate and the fixed charge are compared with the official tariff (S.R.O. 279(I)/2026,
+  bill months Apr-26 to Dec-26). FCA, adjustments, PHL and taxes are only checked as sums. Bills outside
+  those months, lifeline, time-of-use, 5 kW and above, and protected bills above 200 units get "Can't
+  check" for the rates. A Jan-27 bill stays "Can't check" until a new official tariff is added.
+- "Protected" is taken from the bill's own label; we do not check whether you qualify.
+- The golden test cases were written from the same official table, so they test our logic, not the table.
+  The table was compared with the PDF by hand (`tariffs/SOURCES.md`).
 - The amount payable is compared with the month's total only when the earlier dues are within ±Rs 1
   (small dues like −0.45 are common because people pay whole rupees). With larger dues that part says
   "Can't check", because we have not confirmed how earlier dues are added, and the result is "incomplete".
