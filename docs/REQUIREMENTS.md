@@ -76,7 +76,7 @@ Route: `app/api/bills.py`; checks: `app/services/checks.py` (pure functions); pa
 | 16 | textContent / value only, never innerHTML. Labels are linked to inputs. Usable at 375 px without sideways page scroll | integration + manual |
 | 17 | No bill value, label or field content appears in our logs (the log test covers `/check`) | integration |
 
-## F4 Rate checks + expected vs charged — FINAL (25 Dec 2026; decisions in ADR-020) — slice 1 (logic + API) built 25 Dec 2026; slice 2 (page, 0.6.0) to do
+## F4 Rate checks + expected vs charged — FINAL (25 Dec 2026; decisions in ADR-020) — built 25 Dec 2026 (version 0.6.0; slice 1 logic + API, slice 2 page); live checks pending (docs/DEPLOY.md 22–27)
 Tariff file: `tariffs/ke_residential.yaml` (sources: `tariffs/SOURCES.md`); loader: `app/services/tariff.py`; checks: `app/services/rates.py` (pure functions); report: `app/services/checks.py` `run_checks`. Tests: `tests/unit/test_tariff.py`, `tests/unit/test_rates.py`, `tests/unit/test_checks_golden.py`, `tests/integration/test_api_check.py`. Slice marks: **S1** = slice 1, **S2** = slice 2.
 **US-4.1** As a KE customer, I want to see whether my per-unit rate and fixed charge match the official tariff, in rupees, so I know if they are worth asking about.
 **US-4.2** As a KE customer, I want to see which official document and date the comparison uses, so I can check it myself.

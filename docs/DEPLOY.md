@@ -110,7 +110,7 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.5.0"}` (0.3.0 before F2, 0.4.0 before F3); the `x-vercel-id` header mentions `sin1` |
+| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.6.0"}` (0.3.0 before F2, 0.4.0 before F3, 0.5.0 before F4); the `x-vercel-id` header mentions `sin1` |
 | 2 | Open `https://<URL>/` in a browser | banner, privacy note (the F2 text from `docs/LEGAL_TEXT.md` since 0.4.0), "up to 4 MB" |
 | 3 | `curl.exe -F "file=@dev-01.jpg" https://<URL>/api/v1/bills/upload` (from `tools/make_bill_images.py`) | 200, `"accepted":true` |
 | 4 | A `.txt` file renamed to `.jpg` | 415 `unsupported_type` |
@@ -218,6 +218,50 @@ Before the merge, the page was run by hand in headless Chrome at 375 px against 
 fake AI from the tests (not the live link). All steps above behaved as expected, plus: editing during a slow
 check drops the old reply, Enter in a box runs the check and removes no row, and "12a", "1e5" and "NaN" are
 refused by the box.
+
+**Official rate checks (from 0.6.0).** F4 needs no new variable and no migration: the tariff file
+`tariffs/ke_residential.yaml` is part of the deployment (`vercel.json` does not exclude `tariffs/`). If the file
+were broken, the app would not start, so a working `/health` already shows the file was read. Checks 22, 24
+and 25 each make **one** paid read; checking itself is free.
+
+| # | Check | Expected |
+|---|---|---|
+| 22 | On the page, read `dev-01.png`, then press **Check my bill** without changing anything | "Result: OK", "All 9 checks agree.", every check OK; the table shows difference 0.00 for fixed, variable and total; no estimate line; "Source:" is a link that opens the SRO PDF on nepra.org.pk in a new tab; "Rules as of 25 Dec 2026" is shown (this also proves the tariff file is on Vercel) |
+| 23 | In the same form, set the bill month to `Jan-27` and press **Check my bill** | R1 and R2 "Can't check: Rate rules for this bill month are not loaded."; "Result: Can't check everything"; no table and no source; the request log has **no** new row |
+| 24 | Read `dev-09.png` and press **Check my bill** | R1 "Worth checking" first: rate on the bill 36.46, official 33.10; table total difference 840.00; "Estimate: the taxes on this difference come to about Rs 163.80 …" |
+| 25 | Read `dev-03.png` (protected, 160 units) and press **Check my bill** | R1 OK with two lines (100 at 10.54 and 60 at 13.01); R1's sentence ends "We do not check whether you qualify." |
+| 26 | Checks 22 and 24 on a phone (about 375 px wide) | no sideways page scroll; the table fits or scrolls inside its own box; the source link wraps |
+| 27 | Vercel → **Logs** after checks 22–25 | search for `33.1` and `Variable Upto`: nothing found |
+
+### Official rate check results (0.6.0)
+
+| # | Check | Result |
+|---|---|---|
+| 22 | dev-01, no changes | not yet run |
+| 23 | Bill month Jan-27 | not yet run |
+| 24 | dev-09 | not yet run |
+| 25 | dev-03, protected | not yet run |
+| 26 | Phone | not yet run |
+| 27 | Logs hold no rate or label | not yet run |
+
+### Vercel firewall rule: at most 10 reads per connection in 10 minutes — done by Amy: not yet
+
+The daily cap and the per-minute limit count all users together. This rule stops one connection from using
+up the day. It runs in Vercel before our code, so a refused request costs nothing and reaches no AI service.
+The dashboard's names may differ slightly from the ones below.
+
+1. Vercel → the project → **Firewall** → **Configure** (or **Rules**) → **New Rule** (custom rule).
+2. Name: `extract rate limit per IP`.
+3. **If:** Request Path **equals** `/api/v1/bills/extract`.
+4. **Then:** **Rate Limit**, algorithm **Fixed Window**, window **10 minutes** (600 s), **10 requests**,
+   key **IP address**.
+5. When the limit is exceeded: action **Too Many Requests (429)**.
+6. Save, then **Publish** (or **Review changes → Publish**) so the rule is live on Production.
+7. Test without paying for reads: send 11 fake files (a `.txt` renamed to `.jpg`, refused with 415 before any
+   AI call) to `/api/v1/bills/extract` from one connection within 10 minutes. Requests 1–10 get our 415; the
+   11th gets Vercel's 429, which is not our JSON. On the page, a read refused this way shows "Too many bills
+   from this connection in a short time. Please wait 10 minutes and try again." Write the result here and
+   change "not yet" above to the date.
 
 ## 6. Database migrations (from M2)
 
