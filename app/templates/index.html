@@ -1,15 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <!--
-  The one page: upload a bill, the AI reads it, the figures are shown read-only.
+  The one page: upload a bill, the AI reads it, the user corrects the figures
+  in a form, then "Check my bill" sends them to /api/v1/bills/check.
   Every legal sentence here is copied from docs/LEGAL_TEXT.md; change it there first.
-  Values from the server are shown only with textContent (as text, never as HTML).
+
+  Look and logic are kept apart, so the page can be restyled without touching
+  the script (ADR-019):
+  - The script finds elements only by id and data- attributes.
+  - It only sets text, values, hidden, disabled, aria-* and data-status.
+    It never sets a class or a style; the CSS below decides how things look.
+  - Values are shown only with textContent / value (as text, never as HTML).
 -->
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KE Bill Checker</title>
   <style>
+    /* A hidden element stays hidden even if a later rule gives it grid or flex. */
+    [hidden] { display: none !important; }
+    *, *::before, *::after { box-sizing: border-box; }
     body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
     .banner { background: #fff4ce; border: 1px solid #d9b500; padding: 0.5rem 0.75rem; }
     form { margin: 1.5rem 0; }
@@ -18,14 +28,39 @@
     button { font-size: 1rem; padding: 0.6rem 1.2rem; }
     button:disabled { opacity: 0.6; }
     #status { font-weight: bold; }
-    .notice { background: #e8f1ff; border: 1px solid #6c9bd2; padding: 0.5rem 0.75rem; }
-    /* A wide table scrolls sideways inside its box instead of stretching the page. */
-    .table-box { overflow-x: auto; margin-bottom: 1.5rem; }
-    table { border-collapse: collapse; width: 100%; }
-    caption { text-align: left; font-weight: bold; font-size: 1.1rem; padding: 0.25rem 0; }
-    th, td { border: 1px solid #ccc; padding: 0.3rem 0.5rem; text-align: left; vertical-align: top; }
-    th { background: #f4f4f4; }
-    td.missing { color: #666; font-style: italic; }
+    .notice { background: #e8f1ff; border: 1px solid #6c9bd2; padding: 0.5rem 0.75rem; margin-bottom: 1rem; }
+    .notice p { margin: 0.25rem 0; }
+
+    /* The correction form */
+    fieldset { border: 1px solid #ccc; margin: 0 0 1rem; padding: 0.5rem 0.75rem 0.75rem; min-width: 0; }
+    legend { font-weight: bold; padding: 0 0.25rem; }
+    fieldset fieldset { border-style: dashed; margin: 0.5rem 0; padding: 0.4rem 0.5rem 0.5rem; }
+    /* Rows sit inside two borders, so their boxes may be narrower: two per line on a phone. */
+    fieldset fieldset [data-role="fields"] { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
+    [data-role="fields"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem 0.75rem; }
+    [data-role="field"] label { display: block; font-size: 0.9rem; }
+    [data-role="field"] input, [data-role="field"] select { width: 100%; min-width: 0; font-size: 1rem; padding: 0.35rem; }
+    [aria-invalid="true"] { border: 2px solid #b00020; }
+    [data-role="error"] { color: #b00020; font-size: 0.9rem; margin: 0.2rem 0 0; }
+    [data-role="empty"] { color: #666; font-style: italic; margin: 0.25rem 0; }
+    [data-role="remove"] { margin-top: 0.5rem; font-size: 0.9rem; padding: 0.4rem 0.8rem; }
+    [data-add] { font-size: 0.9rem; padding: 0.4rem 0.8rem; margin-top: 0.25rem; }
+    details { border: 1px solid #ccc; padding: 0.5rem 0.75rem; margin: 0 0 1rem; }
+    summary { font-weight: bold; cursor: pointer; }
+    #check-message { font-weight: bold; }
+
+    /* The report: words carry the meaning, colour only helps. */
+    #report { margin: 1.5rem 0; }
+    #report h2:focus { outline: 3px solid #6c9bd2; }
+    #report article { border-left: 6px solid #999; background: #f6f6f6; padding: 0.5rem 0.75rem; margin: 0 0 0.75rem; }
+    #report article h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+    #report article p { margin: 0.25rem 0; }
+    #report ul { margin: 0.25rem 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
+    #report article[data-status="warn"] { border-left-color: #b35900; background: #fff3e6; }
+    #report article[data-status="cant_check"] { border-left-color: #777; background: #f1f1f1; }
+    #report article[data-status="ok"] { border-left-color: #2e7d32; background: #edf7ee; }
+    #report li[data-status="warn"] { font-weight: bold; }
+    #report[data-status="refused"] { border: 1px solid #b35900; background: #fff3e6; padding: 0.5rem 0.75rem; }
     footer { margin-top: 2rem; font-size: 0.9rem; }
   </style>
 </head>
@@ -55,63 +90,270 @@
 
   <!-- aria-live makes screen readers announce the message when it changes. -->
   <p id="status" aria-live="polite"></p>
-  <div id="result"></div>
+
+  <section id="correction" hidden>
+    <h2>Check the numbers</h2>
+    <div class="notice">
+      <p>Read by AI. Please compare these numbers with your bill.</p>
+      <p id="read-by"></p>
+      <p>Your corrections are sent to our server for the checks and are not saved.</p>
+      <p>Rates are not compared with the official tariff yet.</p>
+    </div>
+
+    <!-- novalidate: our script checks the boxes and puts its own message next to each one. -->
+    <form id="bill-form" novalidate>
+      <fieldset>
+        <legend>Bill details</legend>
+        <div data-role="fields" data-group="details"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Meter</legend>
+        <div data-list="meter_rows"></div>
+        <button type="button" data-add="meter_rows">Add a meter row</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>Charges</legend>
+        <div data-list="charge_rows"></div>
+        <button type="button" data-add="charge_rows">Add a charge row</button>
+        <div data-role="fields" data-group="charges_total"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Taxes</legend>
+        <div data-list="tax_rows"></div>
+        <button type="button" data-add="tax_rows">Add a tax row</button>
+        <div data-role="fields" data-group="taxes_total"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Totals and amount payable (Rs)</legend>
+        <div data-role="fields" data-group="totals"></div>
+      </fieldset>
+
+      <details id="usage-details">
+        <summary>Usage history (13 months, oldest first)</summary>
+        <div data-list="usage_history"></div>
+        <button type="button" data-add="usage_history">Add a month</button>
+      </details>
+
+      <button type="submit" id="check-button">Check my bill</button>
+      <p id="check-message" aria-live="polite"></p>
+    </form>
+
+    <section id="report" hidden></section>
+  </section>
 
   <footer>
     <a href="https://github.com/ameema28/ke-bill-checker#privacy-and-data-policy">README: privacy details and the AI services' data policies</a>
   </footer>
 
   <script>
-    const form = document.getElementById("upload-form");
-    const button = document.getElementById("read-button");
+    // --- pure helpers (tested with Node: tests/integration/test_page_f3.py) ---
+    // No page elements here, only text in and values out.
+
+    // Same limit as the server (app/models/api.py LARGEST_NUMBER).
+    const LARGEST_NUMBER = 1000000000;
+    const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const MONTH_HINT = "Please write it like Sep-26.";
+    const NUMBER_HINT = "Please write a number, like 12020.24.";
+
+    // A number box -> { value } or { error }.
+    // "12,020.24" -> 12020.24, " 1 234 " -> 1234, "" -> null (missing, never 0).
+    // "12a", "1e5", "NaN" -> error: only plain digits, one point and a leading sign.
+    function parseNumber(text) {
+      const cleaned = String(text).replace(/[\s,]/g, "");
+      if (cleaned === "") {
+        return { value: null };
+      }
+      if (!/^[-+]?(\d+(\.\d*)?|\.\d+)$/.test(cleaned)) {
+        return { error: NUMBER_HINT };
+      }
+      const value = Number(cleaned);
+      if (Math.abs(value) > LARGEST_NUMBER) {
+        return { error: "This number is too large." };
+      }
+      return { value: value };
+    }
+
+    // No. of Month(s): "1" -> 1, "" -> null, "1.5" or "-1" -> error.
+    function parseWhole(text) {
+      const cleaned = String(text).replace(/[\s,]/g, "");
+      if (cleaned === "") {
+        return { value: null };
+      }
+      if (!/^\d+$/.test(cleaned) || Number(cleaned) > LARGEST_NUMBER) {
+        return { error: "Please write a whole number, like 1." };
+      }
+      return { value: Number(cleaned) };
+    }
+
+    // A month box: "sep-26" -> "Sep-26", "" -> null, "Sept 26" -> error.
+    function normaliseMonth(text) {
+      const cleaned = String(text).trim();
+      if (cleaned === "") {
+        return { value: null };
+      }
+      const match = /^([A-Za-z]{3})-(\d{2})$/.exec(cleaned);
+      if (match) {
+        const name = match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase();
+        if (MONTH_NAMES.indexOf(name) !== -1) {
+          return { value: name + "-" + match[2] };
+        }
+      }
+      return { error: MONTH_HINT };
+    }
+
+    // An amount in a box: 2 decimals, no commas (they would be typed back in).
+    // 12020.24 -> "12020.24", 350 -> "350.00", -0.001 -> "0.00" (never "-0.00").
+    function boxMoney(value) {
+      const text = value.toFixed(2);
+      return text === "-0.00" ? "0.00" : text;
+    }
+
+    // A rate in a box: at least 2 decimals, up to 4, as printed on KE bills.
+    // 33.1 -> "33.10", 0.5194 -> "0.5194", -0.45 -> "-0.45", 350 -> "350.00".
+    function boxRate(value) {
+      const decimals = (String(value).split(".")[1] || "").length;
+      const text = value.toFixed(Math.min(4, Math.max(2, decimals)));
+      return /^-0\.0+$/.test(text) ? text.slice(1) : text;
+    }
+    // --- end of pure helpers ---
+
+    const uploadForm = document.getElementById("upload-form");
+    const readButton = document.getElementById("read-button");
     const statusLine = document.getElementById("status");
-    const resultArea = document.getElementById("result");
+    const correction = document.getElementById("correction");
+    const readBy = document.getElementById("read-by");
+    const billForm = document.getElementById("bill-form");
+    const checkButton = document.getElementById("check-button");
+    const checkMessage = document.getElementById("check-message");
+    const report = document.getElementById("report");
+    const usageDetails = document.getElementById("usage-details");
     // Filled in by the server from the same setting it enforces.
     const maxUploadMb = "{{ max_upload_mb }}";
 
+    const CHECK_URL = "/api/v1/bills/check";
     const WAITING = "Reading your bill... this can take up to a minute.";
-    const NOT_FOUND = "Not found on the bill";
-    // A blank Units, Rate or MDI cell is normal on a KE bill, so it gets a
-    // quiet dash instead of the long sentence.
-    const DASH = "–";
-    // Money is always shown as 12,020.24. The locale is fixed to en-US because
-    // the browser's own locale could change the grouping: India (en-IN) writes
-    // 120000 as 1,20,000.00. signDisplay "negative" drops the minus from zero,
-    // so -0 and -0.001 show as 0.00, not -0.00.
-    const MONEY = new Intl.NumberFormat("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-      signDisplay: "negative",
-    });
+    const CHECKING = "Checking...";
+    const STALE = "You changed a number. Check again.";
     const AI_NAMES = { gemini: "Google Gemini", claude: "Anthropic Claude" };
 
-    // Each reading is a paid AI call, so a second click while one is running
-    // must not start another. The button is disabled, and this flag also
-    // stops a second submit by the Enter key.
-    let busy = false;
+    // Each box of the form: [field name, label, kind]. The same lists build
+    // the boxes and collect the values, so no field can be shown but not sent.
+    // Kinds: text, label (blank stays ""), month (blank -> null),
+    // usage_month (needed), date, number, money, rate, whole, register, row_kind.
+    const FIELD_GROUPS = {
+      details: [
+        ["bill_month", "Bill month", "month"],
+        ["issue_date", "Issue date", "date"],
+        ["due_date", "Due date", "date"],
+        ["reading_date", "Meter reading date", "date"],
+        ["tariff_code", "Tariff", "text"],
+        ["customer_type", "Customer type", "text"],
+        ["sanctioned_load_kw", "Sanctioned load (kW)", "number"],
+        ["connected_load_kw", "Connected load (kW)", "number"],
+        ["no_of_months", "No. of Month(s)", "whole"],
+        ["bill_charge_mode", "Bill Charge Mode", "text"],
+        ["installation_date", "Installation date", "date"],
+      ],
+      charges_total: [["electricity_charges", "Electricity Charges (total)", "money"]],
+      taxes_total: [["taxes_and_duties", "Taxes and Duties (total)", "money"]],
+      totals: [
+        ["current_month_total", "Electricity Charges for current month", "money"],
+        ["opening_balance", "Opening Balance", "money"],
+        ["payments_adjustment", "Payments / Adjustment", "money"],
+        ["previous_dues", "Previous Dues", "money"],
+        ["remaining_dues", "Remaining Dues", "money"],
+        ["current_bill_amount", "Current Bill Amount", "money"],
+        ["amount_payable_within_due_date", "Amount Payable within Due Date", "money"],
+        ["lps_5_amount", "Late Payment Surcharge (5%)", "money"],
+        ["lps_10_amount", "Late Payment Surcharge (10%)", "money"],
+        ["amount_payable_with_5_lps", "Amount Payable with 5% LPS", "money"],
+        ["amount_payable_with_10_lps", "Amount Payable with 10% LPS", "money"],
+      ],
+    };
 
-    form.addEventListener("submit", async function (event) {
+    const CHARGE_FIELDS = [
+      ["kind", "Type", "row_kind"],
+      ["label", "Label on the bill", "label"],
+      ["units", "Units", "number"],
+      ["rate", "Rate (Rs)", "rate"],
+      ["amount", "Amount (Rs)", "money"],
+    ];
+    const ROW_LISTS = {
+      meter_rows: {
+        title: "Meter row",
+        blank: { register_name: "Energy" },
+        fields: [
+          ["register_name", "Register", "register"],
+          ["previous_reading", "Previous reading", "number"],
+          ["current_reading", "Current reading", "number"],
+          ["units_kwh", "Units (kWh)", "number"],
+          ["mdi_kw", "MDI (kW)", "number"],
+        ],
+      },
+      charge_rows: { title: "Charge row", blank: { kind: "other", label: "" }, fields: CHARGE_FIELDS },
+      tax_rows: { title: "Tax row", blank: { kind: "other", label: "" }, fields: CHARGE_FIELDS },
+      usage_history: {
+        title: "Month",
+        blank: {},
+        fields: [
+          ["month", "Month", "usage_month"],
+          ["units", "Units", "number"],
+        ],
+      },
+    };
+
+    // The choices of the two select boxes: [value sent, words shown].
+    const CHOICES = {
+      register: [["Energy", "Energy"], ["Energy - Off Peak", "Energy - Off Peak"], ["Energy - Peak", "Energy - Peak"]],
+      row_kind: [
+        ["fixed", "Fixed charges"], ["variable", "Variable (energy)"],
+        ["uqa", "Uniform Quarterly Adjustment"], ["fca", "FCA (fuel charge adjustment)"],
+        ["phl", "Additional Surcharge (PHL)"], ["electricity_duty", "Electricity Duty"],
+        ["sales_tax", "Sales Tax"], ["muct", "MUCT (KMC)"], ["other", "Other"],
+      ],
+    };
+
+    // Goes up on every edit, added or removed row and new reading. A check
+    // reply is shown only if the number is still the one it was sent with;
+    // otherwise it belongs to numbers that are no longer in the form.
+    let formVersion = 0;
+    // A unique number for each new row, so box ids never repeat after a remove.
+    let rowCounter = 0;
+    // A reading is a paid AI call; a second click must not start another.
+    let reading = false;
+    // A check is free, but a second click while waiting still sends nothing.
+    let checking = false;
+
+    // --- reading the bill (F2) ---
+
+    uploadForm.addEventListener("submit", async function (event) {
       // Stop the browser from leaving the page to show raw JSON.
       event.preventDefault();
-      if (busy) {
+      if (reading) {
         return;
       }
-      busy = true;
-      button.disabled = true;
-      resultArea.replaceChildren();
+      reading = true;
+      readButton.disabled = true;
+      // The form will hold another bill: a check still running is now old.
+      formVersion += 1;
+      correction.hidden = true;
       statusLine.textContent = WAITING;
       try {
         await readBill();
       } finally {
-        busy = false;
-        button.disabled = false;
+        reading = false;
+        readButton.disabled = false;
       }
     });
 
     async function readBill() {
       let response;
       try {
-        response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+        response = await fetch(uploadForm.action, { method: "POST", body: new FormData(uploadForm) });
       } catch (error) {
         // No reply at all: the connection dropped, which can happen when a
         // very large file is refused before it has finished arriving.
@@ -149,8 +391,8 @@
 
     function messageForError(status, reply) {
       // Our server always sends a plain sentence for people; it covers
-      // 400/413/415/422 (file problems), 429 (daily limit or too many
-      // people right now) and 503 (AI or database not reachable).
+      // 400/413/415/422, 429 (daily limit or too many people right now) and
+      // 503 (AI or database not reachable).
       if (reply && reply.error && typeof reply.error.message === "string") {
         return reply.error.message;
       }
@@ -172,173 +414,405 @@
         statusLine.textContent = "This doesn't look like an electricity bill. Please upload a photo or PDF of your K-Electric bill.";
         return;
       }
-
-      statusLine.textContent = "Your bill has been read.";
-      const notice = make("div", "", "notice");
-      notice.append(make("p", "Read by AI. Please compare these numbers with your bill."));
-      notice.append(make("p", "Read by: " + (AI_NAMES[reply.read_by] || reply.read_by)));
-      notice.append(make("p", "A dash (–) means no value was found there."));
-      resultArea.append(notice);
-
-      const bill = reply.bill;
-      resultArea.append(fieldTable("Bill details", "text", [
-        ["Bill month", bill.bill_month],
-        ["Issue date", bill.issue_date],
-        ["Due date", bill.due_date],
-        ["Meter reading date", bill.reading_date],
-        ["Tariff", bill.tariff_code],
-        ["Customer type", bill.customer_type],
-        ["Sanctioned load (kW)", bill.sanctioned_load_kw],
-        ["Connected load (kW)", bill.connected_load_kw],
-        ["Number of months billed", bill.no_of_months],
-        ["Bill charge mode", bill.bill_charge_mode],
-        ["Installation date", bill.installation_date],
-      ]));
-      resultArea.append(listTable(
-        "Meter",
-        ["Register", "Previous reading", "Current reading", "Units (kWh)", "MDI (kW)"],
-        bill.meter_rows,
-        function (row) { return [row.register_name, row.previous_reading, row.current_reading, row.units_kwh, row.mdi_kw]; },
-        ["text", "text", "text", "text", "dash"]
-      ));
-      // Rates (e.g. 0.5194) are shown as printed: only the Amount column is money.
-      resultArea.append(listTable(
-        "Charges",
-        ["Charge", "Units", "Rate (Rs)", "Amount (Rs)"],
-        bill.charge_rows,
-        function (row) { return [row.label, row.units, row.rate, row.amount]; },
-        ["text", "dash", "dash", "money"],
-        ["Electricity charges (total)", bill.electricity_charges]
-      ));
-      resultArea.append(listTable(
-        "Taxes",
-        ["Tax or duty", "Units", "Rate", "Amount (Rs)"],
-        bill.tax_rows,
-        function (row) { return [row.label, row.units, row.rate, row.amount]; },
-        ["text", "dash", "dash", "money"],
-        ["Taxes and duties (total)", bill.taxes_and_duties]
-      ));
-      resultArea.append(fieldTable("Totals (Rs)", "money", [
-        ["Electricity charges for current month", bill.current_month_total],
-        ["Opening balance", bill.opening_balance],
-        ["Payments / adjustment", bill.payments_adjustment],
-        ["Previous dues", bill.previous_dues],
-        ["Remaining dues", bill.remaining_dues],
-        ["Current bill", bill.current_bill_amount],
-        ["Payable within due date", bill.amount_payable_within_due_date],
-        ["Late payment surcharge (5%)", bill.lps_5_amount],
-        ["Late payment surcharge (10%)", bill.lps_10_amount],
-        ["Payable with 5% surcharge", bill.amount_payable_with_5_lps],
-        ["Payable with 10% surcharge", bill.amount_payable_with_10_lps],
-      ]));
-      resultArea.append(listTable(
-        "Usage history (oldest first)",
-        ["Month", "Units"],
-        bill.usage_history,
-        function (row) { return [row.month, row.units]; },
-        ["text", "text"]
-      ));
+      // Time-of-use and multi-month bills get the form too: a misread value
+      // can be corrected, and the refusal comes after "Check my bill".
+      statusLine.textContent = "Your bill has been read. Compare each number with your bill, correct any mistakes, then press Check my bill.";
+      readBy.textContent = "Read by: " + (AI_NAMES[reply.read_by] || reply.read_by);
+      buildForm(reply.bill);
+      correction.hidden = false;
     }
 
-    // --- small helpers that build the page with createElement + textContent ---
+    // --- building the form ---
 
-    function make(tag, text, className) {
+    function make(tag, text) {
       const element = document.createElement(tag);
       if (text) {
         element.textContent = text;
       }
-      if (className) {
-        element.className = className;
-      }
       return element;
     }
 
-    // 12020.24 -> "12,020.24", 350 -> "350.00", -47.25 -> "-47.25", 0 -> "0.00".
-    // Anything that is not a number is shown as it came.
-    function formatMoney(value) {
-      return typeof value === "number" ? MONEY.format(value) : String(value);
-    }
-
-    // How a cell shows its value ("style"):
-    //   "text"  - as it came; missing -> "Not found on the bill"
-    //   "dash"  - as it came; missing -> "–" (Units, Rate, MDI)
-    //   "money" - formatMoney; missing -> "Not found on the bill", never 0.00
-    function addCell(tableRow, tag, value, style) {
-      // A missing value (null) is never shown as 0, so it is not mistaken for one.
-      const missing = value === null || value === undefined || value === "";
-      let text;
-      if (missing) {
-        text = style === "dash" ? DASH : NOT_FOUND;
-      } else {
-        text = style === "money" ? formatMoney(value) : String(value);
-      }
-      const cell = make(tag, text, missing ? "missing" : "");
-      tableRow.append(cell);
-      return cell;
-    }
-
-    function boxedTable(caption) {
-      const box = make("div", "", "table-box");
-      const table = make("table");
-      table.append(make("caption", caption));
-      box.append(table);
-      return { box: box, table: table };
-    }
-
-    // Two columns: a label and its value. style applies to every value.
-    function fieldTable(caption, style, pairs) {
-      const built = boxedTable(caption);
-      const body = make("tbody");
-      pairs.forEach(function (pair) {
-        const tableRow = make("tr");
-        const label = make("th", pair[0]);
-        label.scope = "row";
-        tableRow.append(label);
-        addCell(tableRow, "td", pair[1], style);
-        body.append(tableRow);
-      });
-      built.table.append(body);
-      return built.box;
-    }
-
-    // One row per item of a list (meter rows, charge rows, months).
-    // styles gives one style per column. totalRow, if given, is [label, amount]
-    // shown as the last row, always as money.
-    function listTable(caption, headers, items, cellsOf, styles, totalRow) {
-      const built = boxedTable(caption);
-      const head = make("thead");
-      const headRow = make("tr");
-      headers.forEach(function (header) {
-        const cell = make("th", header);
-        cell.scope = "col";
-        headRow.append(cell);
-      });
-      head.append(headRow);
-      built.table.append(head);
-
-      const body = make("tbody");
-      if (!items || items.length === 0) {
-        const tableRow = make("tr");
-        addCell(tableRow, "td", null, "text").colSpan = headers.length;
-        body.append(tableRow);
-      } else {
-        items.forEach(function (item) {
-          const tableRow = make("tr");
-          cellsOf(item).forEach(function (value, column) { addCell(tableRow, "td", value, styles[column]); });
-          body.append(tableRow);
+    function buildForm(bill) {
+      formVersion += 1;
+      hideReport();
+      checkMessage.textContent = "";
+      usageDetails.open = false;
+      Object.keys(FIELD_GROUPS).forEach(function (group) {
+        const box = billForm.querySelector('[data-group="' + group + '"]');
+        box.replaceChildren();
+        FIELD_GROUPS[group].forEach(function (field) {
+          box.append(buildField(field, bill[field[0]], "field-" + field[0]));
         });
+      });
+      Object.keys(ROW_LISTS).forEach(function (listName) {
+        listBox(listName).replaceChildren();
+        (bill[listName] || []).forEach(function (values) { addRow(listName, values); });
+        renumber(listName);
+      });
+    }
+
+    // One labelled box with its own error line underneath.
+    function buildField(field, value, id) {
+      const name = field[0];
+      const kind = field[2];
+      const wrapper = make("div");
+      wrapper.dataset.role = "field";
+      const label = make("label", field[1]);
+      label.htmlFor = id;
+
+      let input;
+      if (CHOICES[kind]) {
+        input = make("select");
+        CHOICES[kind].forEach(function (choice) {
+          const option = make("option", choice[1]);
+          option.value = choice[0];
+          input.append(option);
+        });
+        input.value = value || CHOICES[kind][0][0];
+      } else {
+        input = make("input");
+        input.type = kind === "date" ? "date" : "text";
+        input.autocomplete = "off";
+        if (kind === "month" || kind === "usage_month") {
+          input.placeholder = "Sep-26";
+        }
+        input.value = toBox(kind, value);
       }
-      if (totalRow) {
-        const tableRow = make("tr");
-        const label = make("th", totalRow[0]);
-        label.scope = "row";
-        label.colSpan = headers.length - 1;
-        tableRow.append(label);
-        addCell(tableRow, "td", totalRow[1], "money");
-        body.append(tableRow);
+      input.id = id;
+      input.dataset.field = name;
+      input.dataset.kind = kind;
+
+      const error = make("p");
+      error.id = id + "-error";
+      error.dataset.role = "error";
+      error.hidden = true;
+      input.setAttribute("aria-describedby", error.id);
+
+      wrapper.append(label, input, error);
+      return wrapper;
+    }
+
+    // How a value from the server is written into a box.
+    function toBox(kind, value) {
+      if (value === null || value === undefined) {
+        return "";
       }
-      built.table.append(body);
-      return built.box;
+      if (kind === "money" && typeof value === "number") {
+        return boxMoney(value);
+      }
+      if (kind === "rate" && typeof value === "number") {
+        return boxRate(value);
+      }
+      return String(value);
+    }
+
+    function listBox(listName) {
+      return billForm.querySelector('[data-list="' + listName + '"]');
+    }
+
+    function addRow(listName, values) {
+      const spec = ROW_LISTS[listName];
+      rowCounter += 1;
+      const row = make("fieldset");
+      row.dataset.row = listName;
+      row.append(make("legend"));
+      const fields = make("div");
+      fields.dataset.role = "fields";
+      spec.fields.forEach(function (field) {
+        fields.append(buildField(field, values[field[0]], listName + "-" + rowCounter + "-" + field[0]));
+      });
+      // type="button": Enter in a box must never press Remove.
+      const remove = make("button", "Remove this row");
+      remove.type = "button";
+      remove.dataset.role = "remove";
+      remove.addEventListener("click", function () {
+        row.remove();
+        renumber(listName);
+        formChanged();
+      });
+      row.append(fields, remove);
+      listBox(listName).append(row);
+      return row;
+    }
+
+    // Row titles follow their place ("Charge row 3"), also after a remove.
+    function renumber(listName) {
+      const spec = ROW_LISTS[listName];
+      const box = listBox(listName);
+      const rows = box.querySelectorAll('[data-row="' + listName + '"]');
+      rows.forEach(function (row, index) {
+        const title = spec.title + " " + (index + 1);
+        row.querySelector("legend").textContent = title;
+        row.querySelector('[data-role="remove"]').setAttribute("aria-label", "Remove " + title.toLowerCase());
+      });
+      let empty = box.querySelector('[data-role="empty"]');
+      if (rows.length === 0 && !empty) {
+        empty = make("p", "None found on the bill.");
+        empty.dataset.role = "empty";
+        box.append(empty);
+      } else if (rows.length > 0 && empty) {
+        empty.remove();
+      }
+    }
+
+    billForm.querySelectorAll("[data-add]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const listName = button.dataset.add;
+        const row = addRow(listName, ROW_LISTS[listName].blank);
+        renumber(listName);
+        formChanged();
+        row.querySelector("input, select").focus();
+      });
+    });
+
+    // --- every change makes an old report (or a reply still on its way) out of date ---
+
+    function formChanged(event) {
+      formVersion += 1;
+      if (event && event.target && event.target.dataset && event.target.dataset.field) {
+        // The person is fixing this box: its old message no longer applies.
+        clearError(event.target);
+      }
+      if (!report.hidden || checking) {
+        hideReport();
+        checkMessage.textContent = STALE;
+      }
+    }
+
+    billForm.addEventListener("input", formChanged);
+    billForm.addEventListener("change", formChanged);
+
+    function hideReport() {
+      report.hidden = true;
+      report.replaceChildren();
+    }
+
+    // --- collecting the corrected bill ---
+
+    // One box -> { value } or { error }.
+    function readBox(input) {
+      const kind = input.dataset.kind;
+      const text = input.value;
+      if (kind === "number" || kind === "money" || kind === "rate") {
+        return parseNumber(text);
+      }
+      if (kind === "whole") {
+        return parseWhole(text);
+      }
+      if (kind === "month") {
+        return normaliseMonth(text);
+      }
+      if (kind === "usage_month") {
+        // A usage row needs its month (the schema has no "unknown month").
+        const month = normaliseMonth(text);
+        return month.value === null ? { error: MONTH_HINT } : month;
+      }
+      if (kind === "date") {
+        // A half-typed date reads as "" in the box, so ask the browser.
+        if (input.validity && input.validity.badInput) {
+          return { error: "Please enter the full date, or leave the box empty." };
+        }
+        return { value: text === "" ? null : text };
+      }
+      if (kind === "label") {
+        return { value: text.trim() };  // a row's label may be blank, never null
+      }
+      if (CHOICES[kind]) {
+        return { value: text };
+      }
+      const trimmed = text.trim();
+      return { value: trimmed === "" ? null : trimmed };
+    }
+
+    function showError(input, message) {
+      const error = document.getElementById(input.id + "-error");
+      error.textContent = message;
+      error.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+    }
+
+    function clearError(input) {
+      const error = document.getElementById(input.id + "-error");
+      if (error) {
+        error.textContent = "";
+        error.hidden = true;
+      }
+      input.removeAttribute("aria-invalid");
+    }
+
+    // Read every box into a bill. If a box is not valid: its message is shown,
+    // the focus goes to the first such box, and null is returned (nothing is sent).
+    function collectBill() {
+      const bill = {};
+      let firstBad = null;
+
+      function take(input, target) {
+        clearError(input);
+        const result = readBox(input);
+        if (result.error) {
+          showError(input, result.error);
+          firstBad = firstBad || input;
+        } else {
+          target[input.dataset.field] = result.value;
+        }
+      }
+
+      Object.keys(FIELD_GROUPS).forEach(function (group) {
+        FIELD_GROUPS[group].forEach(function (field) {
+          take(document.getElementById("field-" + field[0]), bill);
+        });
+      });
+      Object.keys(ROW_LISTS).forEach(function (listName) {
+        bill[listName] = [];
+        listBox(listName).querySelectorAll('[data-row="' + listName + '"]').forEach(function (row) {
+          const values = {};
+          row.querySelectorAll("[data-field]").forEach(function (input) { take(input, values); });
+          bill[listName].push(values);
+        });
+      });
+      // Typed by the user in a later feature; never read by the AI.
+      bill.previous_reading_date = null;
+
+      if (firstBad) {
+        if (usageDetails.contains(firstBad)) {
+          usageDetails.open = true;  // a closed <details> would hide the box
+        }
+        checkMessage.textContent = "Please correct the marked box, then press Check my bill again.";
+        firstBad.focus();
+        return null;
+      }
+      return bill;
+    }
+
+    // --- Check my bill ---
+
+    billForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (checking) {
+        return;  // a second click while waiting sends nothing
+      }
+      const bill = collectBill();
+      if (bill === null) {
+        return;
+      }
+      checking = true;
+      checkButton.disabled = true;
+      hideReport();
+      checkMessage.textContent = CHECKING;
+      try {
+        await sendCheck(bill, formVersion);
+      } finally {
+        checking = false;
+        checkButton.disabled = false;
+      }
+    });
+
+    async function sendCheck(bill, sentVersion) {
+      let response;
+      let reply = null;
+      try {
+        response = await fetch(CHECK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ document_type: "ke_bill", bill: bill }),
+        });
+        reply = await response.json();
+      } catch (error) {
+        reply = null;
+      }
+      if (sentVersion !== formVersion) {
+        // The numbers changed while we waited: this answer is about old numbers.
+        hideReport();
+        checkMessage.textContent = STALE;
+        return;
+      }
+      if (!response) {
+        checkMessage.textContent = "The check did not go through. Please check your connection and try again.";
+        return;
+      }
+      if (!response.ok || reply === null) {
+        // E.g. 422: the server's sentence names the box. Everything typed stays.
+        checkMessage.textContent = messageForError(response.status, reply);
+        return;
+      }
+      checkMessage.textContent = "";
+      showReport(reply);
+    }
+
+    // --- the report ---
+
+    const STATUS_WORDS = { ok: "OK", warn: "Worth checking", cant_check: "Can't check" };
+    const OVERALL_WORDS = { ok: "OK", worth_checking: "Worth checking", incomplete: "Can't check everything" };
+    // Warnings first, then what could not be checked, then what agrees.
+    const STATUS_ORDER = { warn: 0, cant_check: 1, ok: 2 };
+    // These checks compare units, not rupees.
+    const UNIT_CHECKS = ["A1", "A3", "M2"];
+    // Display only (boxes never use commas). The locale is fixed, so every
+    // visitor sees 12,020.24 whatever their browser is set to.
+    const MONEY = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "negative",
+    });
+    const UNITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, signDisplay: "negative" });
+
+    function showReport(reply) {
+      report.replaceChildren();
+      const heading = make("h2");
+      // -1: the script can move the focus here, the Tab key does not stop here.
+      heading.tabIndex = -1;
+      if (reply.status === "refused") {
+        report.dataset.status = "refused";
+        heading.textContent = "We can't check this bill yet";
+        report.append(heading, make("p", reply.message));
+      } else {
+        report.dataset.status = reply.overall;
+        heading.textContent = "Result: " + (OVERALL_WORDS[reply.overall] || reply.overall);
+        report.append(heading, make("p", reply.summary));
+        sortedChecks(reply.checks).forEach(function (check) { report.append(checkBlock(check)); });
+      }
+      report.hidden = false;
+      // Phone and screen reader users are taken to the answer.
+      heading.focus();
+    }
+
+    function sortedChecks(checks) {
+      return checks.slice().sort(function (a, b) {
+        return STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+      });
+    }
+
+    function checkBlock(check) {
+      const block = make("article");
+      block.dataset.status = check.status;
+      block.dataset.check = check.id;
+      block.append(make("h3", (STATUS_WORDS[check.status] || check.status) + ": " + check.title));
+      block.append(make("p", check.message));
+      if (check.parts.length > 0) {
+        const list = make("ul");
+        check.parts.forEach(function (part) {
+          const item = make("li", partLine(check.id, part));
+          item.dataset.status = part.status;
+          list.append(item);
+        });
+        block.append(list);
+      }
+      return block;
+    }
+
+    // "Variable Upto 300 Units: Worth checking. On the bill 8,775.00; our sum 8,275.00; difference 500.00."
+    function partLine(checkId, part) {
+      const format = UNIT_CHECKS.indexOf(checkId) !== -1 ? UNITS : MONEY;
+      const bits = [];
+      if (part.printed !== null) {
+        bits.push("On the bill " + format.format(part.printed));
+      }
+      if (part.expected !== null) {
+        bits.push((bits.length ? "our" : "Our") + " sum " + format.format(part.expected));
+      }
+      if (part.difference !== null) {
+        bits.push("difference " + format.format(part.difference));
+      }
+      const words = part.label + ": " + (STATUS_WORDS[part.status] || part.status) + ".";
+      return bits.length ? words + " " + bits.join("; ") + "." : words;
     }
   </script>
 </body>

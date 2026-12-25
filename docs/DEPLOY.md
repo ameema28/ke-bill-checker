@@ -110,7 +110,7 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.4.0"}` (0.3.0 before F2); the `x-vercel-id` header mentions `sin1` |
+| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.5.0"}` (0.3.0 before F2, 0.4.0 before F3); the `x-vercel-id` header mentions `sin1` |
 | 2 | Open `https://<URL>/` in a browser | banner, privacy note (the F2 text from `docs/LEGAL_TEXT.md` since 0.4.0), "up to 4 MB" |
 | 3 | `curl.exe -F "file=@dev-01.jpg" https://<URL>/api/v1/bills/upload` (from `tools/make_bill_images.py`) | 200, `"accepted":true` |
 | 4 | A `.txt` file renamed to `.jpg` | 415 `unsupported_type` |
@@ -171,19 +171,48 @@ FUNCTION_PAYLOAD_TOO_LARGE
 Files between 4 MB and 4.5 MB reach our gate and get our JSON 413 (check 5). The page copes with both
 (`app/templates/index.html` shows "The file is too large" when a 413 reply is not JSON).
 
-### Extraction check results (0.4.0)
+### Extraction check results (0.4.0, 25 Dec 2026)
 
-Not yet run: F2 goes live with the steps in section 4a.
+Run on the live link after the going-live steps in section 4a.
 
 | # | Check | Result |
 |---|---|---|
-| 10 | Read `dev-01.png` through the API | not yet measured |
-| 11 | 4-page PDF | not yet measured |
-| 12 | Fake `.jpg` on `/extract` | not yet measured |
-| 13 | Double click on the page | not yet measured |
-| 14 | Phone | not yet measured |
-| 15 | Vercel logs after a read | not yet measured |
-| 16 | Time for one read | not yet measured |
+| 10 | Read `dev-01.png` through the API | 200, `ke_bill`, read by gemini. 99 of 99 scored fields match (7 are blank on the bill), nothing invented. One read of a clean synthetic image, not blind; not an accuracy figure |
+| 11 | 4-page PDF | 422 `too_many_pages`, no new row |
+| 12 | Fake `.jpg` | 415 `unsupported_type`, no new row |
+| 13 | Double click on the page | tables shown, one new row |
+| 14 | Phone | readable; the Meter table scrolls sideways inside its box |
+| 15 | Vercel logs | `extraction_call ... outcome=ok` lines; searches for `Sep-26`, `12020.24` and `dev-01` found nothing. Each line appears twice (fixed in the next commit); request_log has one row per call |
+| 16 | Time for one read | 10.6 s in total |
+
+All live checks together made 3 reads, $0.013679 in total (from `request_log`).
+
+**Correction form and checks (from 0.5.0).** F3 needs no new variable and no migration: merge to `main`,
+wait for the deployment, then run these once. Checks 17 and 19 each make **one** paid read; checking
+itself is free (no AI call, no `request_log` row).
+
+| # | Check | Expected |
+|---|---|---|
+| 17 | On the page, read `dev-01.png`, then press **Check my bill** without changing anything | the form appears; the report says "Result: OK", every check "OK", no "Worth checking" |
+| 18 | Change the current meter reading by +10. Then press **Check my bill** again | the old report disappears with "You changed a number. Check again."; the new report shows A1 "Worth checking" first; the request log has **no** new row (the count from check 17 is unchanged) |
+| 19 | Read `dev-07.png` and press **Check my bill** | A4 "Worth checking" first: "Charge rows add up to Electricity Charges" differs by 250.00 |
+| 20 | Checks 17–18 on a phone (about 375 px wide) | no sideways page scroll; the boxes are readable and tappable; after **Check my bill** the screen moves to the report heading |
+| 21 | Vercel → **Logs** after checks 17–19 | each `extraction_call ...` line and each `request_id=...` line appears **once** (it appeared twice in 0.4.0, check 15). The tests cannot prove this, because the second handler was Vercel's own. `/api/v1/bills/check` lines show only path, status and time; search for `9975.09` and `Variable Upto` finds nothing |
+
+### Correction form check results (0.5.0)
+
+| # | Check | Result |
+|---|---|---|
+| 17 | dev-01, no changes | not yet run |
+| 18 | reading +10, check again | not yet run |
+| 19 | dev-07 | not yet run |
+| 20 | Phone | not yet run |
+| 21 | Each log line once | not yet run |
+
+Before the merge, the page was run by hand in headless Chrome at 375 px against the app on this PC with the
+fake AI from the tests (not the live link). All steps above behaved as expected, plus: editing during a slow
+check drops the old reply, Enter in a box runs the check and removes no row, and "12a", "1e5" and "NaN" are
+refused by the box.
 
 ## 6. Database migrations (from M2)
 

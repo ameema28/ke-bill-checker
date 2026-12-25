@@ -1,18 +1,30 @@
-"""Bill routes. Both keep the file in memory only; it is never saved or logged.
+"""Bill routes. Nothing they receive is saved or logged.
 
 POST /api/v1/bills/upload  (F1): checks size and type, reads nothing.
 POST /api/v1/bills/extract (F2): the same checks, then the AI reads the bill.
+POST /api/v1/bills/check   (F3): the corrected figures as JSON -> report or
+                                 refusal. No AI, no database.
 
-The routes stay thin: the rules live in app/services (upload.py, extraction.py).
+The routes stay thin: the rules live in app/services (upload.py,
+extraction.py, checks.py).
 """
 import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, UploadFile
 
-from app.core.limits import EXTRACT_PATH, UPLOAD_PATH
-from app.models.api import BillRead, ErrorBody, UploadAccepted
+from app.core.errors import AppError, unsafe_number_message
+from app.core.paths import CHECK_PATH, EXTRACT_PATH, UPLOAD_PATH
+from app.models.api import (
+    BillRead,
+    CheckReply,
+    CheckRequest,
+    ErrorBody,
+    UploadAccepted,
+    find_unsafe_number,
+)
 from app.services import upload
+from app.services.checks import find_refusal, run_checks
 from app.services.extraction import build_providers, extract
 from app.services.providers.base import Provider
 from app.services.usage_log import LogStore
@@ -24,6 +36,7 @@ ERROR_RESPONSES = {code: {"model": ErrorBody} for code in (400, 411, 413, 415, 4
 EXTRACT_ERROR_RESPONSES = {
     code: {"model": ErrorBody} for code in (400, 411, 413, 415, 422, 429, 500, 503)
 }
+CHECK_ERROR_RESPONSES = {code: {"model": ErrorBody} for code in (411, 413, 422, 500)}
 
 
 # --- dependencies: tests replace these with fakes (app.dependency_overrides) ---
@@ -114,3 +127,31 @@ async def read_bill(
         bill=extraction.result.bill,
         read_by=extraction.read_by,
     )
+
+
+@router.post(CHECK_PATH, response_model=CheckReply, responses=CHECK_ERROR_RESPONSES)
+def check_bill(corrected: CheckRequest) -> CheckReply:
+    """Check the arithmetic of a bill the user has corrected (F3, ADR-019).
+
+    The page sends the figures it got from /extract, after the user's
+    corrections. Nothing is stored, so "check again" just sends them again.
+    A plain def (not async): the checks are quick CPU work, and FastAPI runs
+    a plain def in a worker thread.
+    Order: unsafe numbers (422), refusal (200 "refused"), a KE bill without
+    figures (422), then the checks (200 "report").
+    """
+    unsafe_at = find_unsafe_number(corrected)
+    if unsafe_at is not None:
+        raise AppError("invalid_request", unsafe_number_message(unsafe_at), 422)
+
+    refusal = find_refusal(corrected.document_type, corrected.bill)
+    if refusal is not None:
+        return refusal
+
+    if corrected.bill is None:
+        raise AppError(
+            "invalid_request",
+            "Bill is missing. A K-Electric bill needs its figures to be checked.",
+            422,
+        )
+    return run_checks(corrected.bill)

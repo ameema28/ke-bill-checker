@@ -60,23 +60,19 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   questions at the end of every task.
 
 ## Current status (25 Dec 2026)
-F1 and M1 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version 0.3.0; live
-checks in docs/DEPLOY.md section 5, three still unmeasured).
-M2 (F2 extraction, ADR-018) is built on feat/m2-extraction, not yet merged or live:
-- Slice A done and reviewed: Gemini/Claude adapters, extraction chain, prices, LogStore contract
-  with InMemoryLogStore, PDF page check, tools/try_extract.py.
-- Slice B done and reviewed: request_log table (migration 0002), PostgresLogStore (advisory lock,
-  reserve/finish), Postgres tests in tests/postgres (marker "postgres"; they skip on Amy's PC,
-  where Windows Application Control blocks the psycopg DLL, and must pass in CI against a
-  postgres:18 service, the same major version as Neon's 18.7).
-- Slice C built (25 Dec 2026), awaiting review: POST /api/v1/bills/extract (size gate on both
-  bill paths, PDF page count in a worker thread, providers and log store as FastAPI
-  dependencies), page with the F2 privacy text and read-only result tables, Vercel maxDuration 90,
-  version 0.4.0, docs.
-- Going live next (docs/DEPLOY.md 4a): CI green, Neon migration 0002, Vercel variables
-  (Production only), merge, live checks 10-16. Trainer agreed to the Claude key on 24 Dec 2026
-  (ADR-009). Still open: is the Gemini key paid or free tier (privacy, ADR-018)?
-  No accuracy figure until the M5 evaluation.
+F1/M1 and F2/M2 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version 0.4.0
+since 25 Dec 2026). M2 is done: POST /api/v1/bills/extract (Gemini, Claude fallback), request_log
+on Neon (migration 0002) with the daily cap and per-minute limit, page with the F2 privacy text and
+read-only tables. Live checks 10-16 passed (docs/DEPLOY.md section 5; dev-01 read 99 of 99 scored
+fields, one read, not an accuracy figure); 7-9 from M1 are still unmeasured. Postgres tests in
+tests/postgres skip on Amy's PC (Windows Application Control blocks the psycopg DLL) and run in CI
+against postgres:18. Still open: is the Gemini key paid or free tier (privacy, ADR-018)?
+No accuracy figure until the M5 evaluation.
+M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) is built on feat/m3-checks,
+version 0.5.0, not yet merged or live: slice 1 (POST /api/v1/bills/check, pure checks in
+app/services/checks.py, size gate 64 KB, plain 422 messages) approved; slice 2 (editable form and
+report on the page, Node tests of the page helpers with NODE_TESTS_REQUIRED=1 in CI) awaiting review.
+Next: merge, live checks 17-21 (docs/DEPLOY.md section 5), then F4 (R1-R2, tariff file).
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
