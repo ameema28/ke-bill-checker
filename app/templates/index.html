@@ -34,7 +34,9 @@
     /* The correction form */
     fieldset { border: 1px solid #ccc; margin: 0 0 1rem; padding: 0.5rem 0.75rem 0.75rem; min-width: 0; }
     legend { font-weight: bold; padding: 0 0.25rem; }
-    fieldset fieldset { border-style: dashed; margin: 0.5rem 0; }
+    fieldset fieldset { border-style: dashed; margin: 0.5rem 0; padding: 0.4rem 0.5rem 0.5rem; }
+    /* Rows sit inside two borders, so their boxes may be narrower: two per line on a phone. */
+    fieldset fieldset [data-role="fields"] { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
     [data-role="fields"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem 0.75rem; }
     [data-role="field"] label { display: block; font-size: 0.9rem; }
     [data-role="field"] input, [data-role="field"] select { width: 100%; min-width: 0; font-size: 1rem; padding: 0.35rem; }
@@ -675,7 +677,7 @@
         if (usageDetails.contains(firstBad)) {
           usageDetails.open = true;  // a closed <details> would hide the box
         }
-        checkMessage.textContent = "Please correct the box marked below, then press Check my bill again.";
+        checkMessage.textContent = "Please correct the marked box, then press Check my bill again.";
         firstBad.focus();
         return null;
       }
