@@ -67,7 +67,9 @@ PROTECTED_NOTE = ("We use the word Protected as printed on the bill. We do not c
 # or "non protected" must not count.
 NOT_PROTECTED = re.compile(r"\b(un|non)[\s-]?protected\b")
 PROTECTED = re.compile(r"\bprotected\b")
-RESIDENTIAL_CODE = "residentiala1r"
+# The tariff code with only its letters and digits, in small letters. Bills print
+# "Residential A1-R"; the form may hold "A1-R" or an en dash ("A1–R").
+RESIDENTIAL_CODES = {"residentiala1r", "a1r"}
 
 
 # --- reading the bill ---
@@ -89,14 +91,16 @@ def is_protected_label(label: str) -> bool:
 
 
 def is_residential(code: str | None) -> bool:
-    """True for the residential tariff code, ignoring capitals, spaces and hyphens.
+    """True for the residential tariff code: only letters and digits count, any case.
 
-    Examples: "Residential A1-R", "RESIDENTIAL A1R", "residential a-1 r" -> True;
-    "Commercial A2-C", "" and None -> False
+    Spaces, hyphens, dashes and other marks are dropped first.
+    Examples: "Residential A1-R", "Residential A1–R" (en dash), "A1-R",
+    "RESIDENTIAL A1R", "residential a-1 r" -> True;
+    "Commercial A2-C", "A2-C", "" and None -> False
     """
     if code is None:
         return False
-    return re.sub(r"[\s-]", "", code).lower() == RESIDENTIAL_CODE
+    return re.sub(r"[^a-z0-9]", "", code.lower()) in RESIDENTIAL_CODES
 
 
 def rows_of(bill: BillRecord, kind: RowKind) -> list[ChargeRow]:

@@ -90,11 +90,17 @@ def test_the_clean_bill_passes_r1_and_r2():
 
 @pytest.mark.parametrize("code, accepted", [
     ("Residential A1-R", True),
+    ("Residential A1\u2013R", True),  # en dash, as a PDF or a phone may type it
+    ("A1-R", True),
+    ("a1r", True),
     ("RESIDENTIAL A1R", True),
     ("residential a-1 r", True),
-    ("Commercial A2-C", False),
     ("  Residential   A1-R  ", True),
+    ("Residential (A1-R)", True),
+    ("Commercial A2-C", False),
+    ("A2-C", False),
     ("Residential A1-R-X", False),
+    ("Residential", False),
     ("", False),
     (None, False),
 ])
