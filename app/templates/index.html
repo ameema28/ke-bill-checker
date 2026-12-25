@@ -565,8 +565,12 @@
 
     // --- every change makes an old report (or a reply still on its way) out of date ---
 
-    function formChanged() {
+    function formChanged(event) {
       formVersion += 1;
+      if (event && event.target && event.target.dataset && event.target.dataset.field) {
+        // The person is fixing this box: its old message no longer applies.
+        clearError(event.target);
+      }
       if (!report.hidden || checking) {
         hideReport();
         checkMessage.textContent = STALE;
@@ -579,6 +583,234 @@
     function hideReport() {
       report.hidden = true;
       report.replaceChildren();
+    }
+
+    // --- collecting the corrected bill ---
+
+    // One box -> { value } or { error }.
+    function readBox(input) {
+      const kind = input.dataset.kind;
+      const text = input.value;
+      if (kind === "number" || kind === "money" || kind === "rate") {
+        return parseNumber(text);
+      }
+      if (kind === "whole") {
+        return parseWhole(text);
+      }
+      if (kind === "month") {
+        return normaliseMonth(text);
+      }
+      if (kind === "usage_month") {
+        // A usage row needs its month (the schema has no "unknown month").
+        const month = normaliseMonth(text);
+        return month.value === null ? { error: MONTH_HINT } : month;
+      }
+      if (kind === "date") {
+        // A half-typed date reads as "" in the box, so ask the browser.
+        if (input.validity && input.validity.badInput) {
+          return { error: "Please enter the full date, or leave the box empty." };
+        }
+        return { value: text === "" ? null : text };
+      }
+      if (kind === "label") {
+        return { value: text.trim() };  // a row's label may be blank, never null
+      }
+      if (CHOICES[kind]) {
+        return { value: text };
+      }
+      const trimmed = text.trim();
+      return { value: trimmed === "" ? null : trimmed };
+    }
+
+    function showError(input, message) {
+      const error = document.getElementById(input.id + "-error");
+      error.textContent = message;
+      error.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+    }
+
+    function clearError(input) {
+      const error = document.getElementById(input.id + "-error");
+      if (error) {
+        error.textContent = "";
+        error.hidden = true;
+      }
+      input.removeAttribute("aria-invalid");
+    }
+
+    // Read every box into a bill. If a box is not valid: its message is shown,
+    // the focus goes to the first such box, and null is returned (nothing is sent).
+    function collectBill() {
+      const bill = {};
+      let firstBad = null;
+
+      function take(input, target) {
+        clearError(input);
+        const result = readBox(input);
+        if (result.error) {
+          showError(input, result.error);
+          firstBad = firstBad || input;
+        } else {
+          target[input.dataset.field] = result.value;
+        }
+      }
+
+      Object.keys(FIELD_GROUPS).forEach(function (group) {
+        FIELD_GROUPS[group].forEach(function (field) {
+          take(document.getElementById("field-" + field[0]), bill);
+        });
+      });
+      Object.keys(ROW_LISTS).forEach(function (listName) {
+        bill[listName] = [];
+        listBox(listName).querySelectorAll('[data-row="' + listName + '"]').forEach(function (row) {
+          const values = {};
+          row.querySelectorAll("[data-field]").forEach(function (input) { take(input, values); });
+          bill[listName].push(values);
+        });
+      });
+      // Typed by the user in a later feature; never read by the AI.
+      bill.previous_reading_date = null;
+
+      if (firstBad) {
+        if (usageDetails.contains(firstBad)) {
+          usageDetails.open = true;  // a closed <details> would hide the box
+        }
+        checkMessage.textContent = "Please correct the box marked below, then press Check my bill again.";
+        firstBad.focus();
+        return null;
+      }
+      return bill;
+    }
+
+    // --- Check my bill ---
+
+    billForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (checking) {
+        return;  // a second click while waiting sends nothing
+      }
+      const bill = collectBill();
+      if (bill === null) {
+        return;
+      }
+      checking = true;
+      checkButton.disabled = true;
+      hideReport();
+      checkMessage.textContent = CHECKING;
+      try {
+        await sendCheck(bill, formVersion);
+      } finally {
+        checking = false;
+        checkButton.disabled = false;
+      }
+    });
+
+    async function sendCheck(bill, sentVersion) {
+      let response;
+      let reply = null;
+      try {
+        response = await fetch(CHECK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ document_type: "ke_bill", bill: bill }),
+        });
+        reply = await response.json();
+      } catch (error) {
+        reply = null;
+      }
+      if (sentVersion !== formVersion) {
+        // The numbers changed while we waited: this answer is about old numbers.
+        hideReport();
+        checkMessage.textContent = STALE;
+        return;
+      }
+      if (!response) {
+        checkMessage.textContent = "The check did not go through. Please check your connection and try again.";
+        return;
+      }
+      if (!response.ok || reply === null) {
+        // E.g. 422: the server's sentence names the box. Everything typed stays.
+        checkMessage.textContent = messageForError(response.status, reply);
+        return;
+      }
+      checkMessage.textContent = "";
+      showReport(reply);
+    }
+
+    // --- the report ---
+
+    const STATUS_WORDS = { ok: "OK", warn: "Worth checking", cant_check: "Can't check" };
+    const OVERALL_WORDS = { ok: "OK", worth_checking: "Worth checking", incomplete: "Can't check everything" };
+    // Warnings first, then what could not be checked, then what agrees.
+    const STATUS_ORDER = { warn: 0, cant_check: 1, ok: 2 };
+    // These checks compare units, not rupees.
+    const UNIT_CHECKS = ["A1", "A3", "M2"];
+    // Display only (boxes never use commas). The locale is fixed, so every
+    // visitor sees 12,020.24 whatever their browser is set to.
+    const MONEY = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "negative",
+    });
+    const UNITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, signDisplay: "negative" });
+
+    function showReport(reply) {
+      report.replaceChildren();
+      const heading = make("h2");
+      // -1: the script can move the focus here, the Tab key does not stop here.
+      heading.tabIndex = -1;
+      if (reply.status === "refused") {
+        report.dataset.status = "refused";
+        heading.textContent = "We can't check this bill yet";
+        report.append(heading, make("p", reply.message));
+      } else {
+        report.dataset.status = reply.overall;
+        heading.textContent = "Result: " + (OVERALL_WORDS[reply.overall] || reply.overall);
+        report.append(heading, make("p", reply.summary));
+        sortedChecks(reply.checks).forEach(function (check) { report.append(checkBlock(check)); });
+      }
+      report.hidden = false;
+      // Phone and screen reader users are taken to the answer.
+      heading.focus();
+    }
+
+    function sortedChecks(checks) {
+      return checks.slice().sort(function (a, b) {
+        return STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+      });
+    }
+
+    function checkBlock(check) {
+      const block = make("article");
+      block.dataset.status = check.status;
+      block.dataset.check = check.id;
+      block.append(make("h3", (STATUS_WORDS[check.status] || check.status) + ": " + check.title));
+      block.append(make("p", check.message));
+      if (check.parts.length > 0) {
+        const list = make("ul");
+        check.parts.forEach(function (part) {
+          const item = make("li", partLine(check.id, part));
+          item.dataset.status = part.status;
+          list.append(item);
+        });
+        block.append(list);
+      }
+      return block;
+    }
+
+    // "Variable Upto 300 Units: Worth checking. On the bill 8,775.00; our sum 8,275.00; difference 500.00."
+    function partLine(checkId, part) {
+      const format = UNIT_CHECKS.indexOf(checkId) !== -1 ? UNITS : MONEY;
+      const bits = [];
+      if (part.printed !== null) {
+        bits.push("On the bill " + format.format(part.printed));
+      }
+      if (part.expected !== null) {
+        bits.push((bits.length ? "our" : "Our") + " sum " + format.format(part.expected));
+      }
+      if (part.difference !== null) {
+        bits.push("difference " + format.format(part.difference));
+      }
+      const words = part.label + ": " + (STATUS_WORDS[part.status] || part.status) + ".";
+      return bits.length ? words + " " + bits.join("; ") + "." : words;
     }
   </script>
 </body>

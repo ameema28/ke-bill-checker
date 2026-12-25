@@ -29,7 +29,9 @@ HELPERS_END = "// --- end of pure helpers ---"
 def page() -> str:
     response = TestClient(create_app()).get("/")
     assert response.status_code == 200
-    return response.text
+    # git may check the template out with Windows line endings (core.autocrlf);
+    # the tests below match code across lines, so they see "\n" either way.
+    return response.text.replace("\r\n", "\n")
 
 
 @pytest.fixture(scope="module")
@@ -145,6 +147,92 @@ def test_form_fits_a_phone(page):
     # Boxes wrap in a grid instead of making the page wider than the screen.
     assert "grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr))" in page
     assert "box-sizing: border-box" in page
+
+
+# --- AC14: Check my bill and the report ---
+
+
+def test_check_sends_the_corrected_bill_as_json(script):
+    assert 'const CHECK_URL = "/api/v1/bills/check";' in script
+    assert '"Content-Type": "application/json"' in script
+    assert 'JSON.stringify({ document_type: "ke_bill", bill: bill })' in script
+    # Typed by the user in a later feature; the page never builds a box for it.
+    assert "bill.previous_reading_date = null;" in script
+
+
+def test_a_bad_box_stops_the_check_and_gets_the_focus(script):
+    assert "if (bill === null) {" in script
+    assert "firstBad.focus();" in script
+    # A box hidden in the closed usage history is shown before it gets the focus.
+    assert "usageDetails.open = true;" in script
+
+
+def test_a_blank_usage_month_is_an_error_but_a_blank_bill_month_is_null(script):
+    assert "month.value === null ? { error: MONTH_HINT } : month" in script
+    assert 'if (kind === "month") {\n        return normaliseMonth(text);' in script
+
+
+def test_a_second_click_while_checking_sends_nothing(script):
+    assert "if (checking) {\n        return;  // a second click while waiting sends nothing" in script
+    assert "checkButton.disabled = true;" in script
+
+
+def test_any_change_hides_the_old_report(script):
+    assert 'const STALE = "You changed a number. Check again.";' in script
+    assert 'billForm.addEventListener("input", formChanged);' in script
+    assert 'billForm.addEventListener("change", formChanged);' in script
+
+
+def test_a_reply_for_old_numbers_is_dropped(script):
+    # formVersion goes up on every edit, add, remove (formChanged) and new read.
+    assert script.count("formVersion += 1;") == 3
+    assert "await sendCheck(bill, formVersion);" in script
+    assert "if (sentVersion !== formVersion) {" in script
+    stale_check = script.index("if (sentVersion !== formVersion) {")
+    assert stale_check < script.index("showReport(reply);", stale_check)
+
+
+def test_add_and_remove_count_as_changes(script):
+    add_handler = script.split('querySelectorAll("[data-add]")', 1)[1].split("});\n    });", 1)[0]
+    remove_handler = script.split('remove.addEventListener("click"', 1)[1].split("});", 1)[0]
+    assert "formChanged();" in add_handler
+    assert "formChanged();" in remove_handler
+
+
+def test_server_errors_are_shown_and_the_form_is_kept(script):
+    assert "checkMessage.textContent = messageForError(response.status, reply);" in script
+    assert "reset()" not in script  # nothing typed is ever thrown away
+
+
+def test_report_puts_warnings_first_in_words(script):
+    assert "const STATUS_ORDER = { warn: 0, cant_check: 1, ok: 2 };" in script
+    assert ('const STATUS_WORDS = { ok: "OK", warn: "Worth checking", '
+            'cant_check: "Can\'t check" };') in script
+    assert "block.dataset.status = check.status;" in script
+
+
+def test_refusal_is_shown_after_the_check(script):
+    assert 'if (reply.status === "refused") {' in script
+    assert "We can't check this bill yet" in script
+
+
+def test_focus_moves_to_the_report_heading(script):
+    assert "heading.tabIndex = -1;" in script
+    assert "heading.focus();" in script
+
+
+def test_report_money_uses_a_fixed_locale(script):
+    # en-IN would group 120000 as 1,20,000.00; a fixed locale keeps 120,000.00.
+    assert 'new Intl.NumberFormat("en-US"' in script
+    assert "toLocaleString" not in script
+
+
+# --- AC15: wording ---
+
+
+@pytest.mark.parametrize("words", ["error by k-electric", "overcharged", "proof"])
+def test_page_never_blames_k_electric(page, words):
+    assert words not in page.lower()
 
 
 # --- AC13: the pure helpers, run with Node ---
