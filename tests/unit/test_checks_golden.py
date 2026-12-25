@@ -5,7 +5,9 @@ cases are filtered by id BEFORE anything else looks at them, and a guard
 test proves that only dev cases got through.
 
 These tests feed the golden bill values straight to the checks. No image is
-read, so they say nothing about how well the AI reads a bill.
+read, so they say nothing about how well the AI reads a bill. The rate checks
+R1 and R2 use the real tariff file (F4 AC14); the golden set was written from
+the same official table, so this tests our logic, not the table.
 """
 import json
 from pathlib import Path
@@ -14,11 +16,11 @@ import pytest
 
 from app.schemas import BillRecord, DocumentType
 from app.services.checks import WARN, find_refusal, run_checks
+from app.services.tariff import load_tariffs
 
 GOLDEN_FILE = Path(__file__).resolve().parents[2] / "eval" / "golden_set_v1.json"
-OUR_CHECKS = ("A1", "A2", "A3", "A4", "A5", "M1", "M2")
-# They need the rate checks R1/R2 (M4), so their overall result is not ours yet.
-OVERALL_NEEDS_RATE_CHECKS = {"dev-09", "dev-10"}
+OUR_CHECKS = ("A1", "A2", "A3", "A4", "A5", "R1", "R2", "M1", "M2")
+TARIFFS = load_tariffs()
 
 
 def load_dev_cases() -> list[dict]:
@@ -61,13 +63,13 @@ def test_report_cases_match_the_expected_checks(case):
     document_type, bill = as_input(case)
     assert find_refusal(document_type, bill) is None
 
-    report = run_checks(bill)
+    report = run_checks(bill, TARIFFS)
 
     got = {check.id: check.status for check in report.checks}
     expected = {check_id: case["expected"]["checks"][check_id] for check_id in OUR_CHECKS}
     assert got == expected
-    if case["id"] not in OVERALL_NEEDS_RATE_CHECKS:
-        assert report.overall == case["expected"]["overall"]
+    # overall is compared for EVERY dev report case (dev-09, dev-10 too since F4).
+    assert report.overall == case["expected"]["overall"]
 
 
 @pytest.mark.parametrize(
@@ -78,7 +80,7 @@ def test_report_cases_match_the_expected_checks(case):
 def test_the_flagged_row_is_named_in_a_warning_part(case):
     text = case["expected"]["flagged_row_contains"]
     flagged = [check_id for check_id in OUR_CHECKS if case["expected"]["checks"][check_id] == WARN]
-    report = run_checks(as_input(case)[1])
+    report = run_checks(as_input(case)[1], TARIFFS)
 
     warn_labels = [part.label for check in report.checks if check.id in flagged
                    for part in check.parts if part.status == WARN]

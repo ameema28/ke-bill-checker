@@ -2,8 +2,9 @@
 
 POST /api/v1/bills/upload  (F1): checks size and type, reads nothing.
 POST /api/v1/bills/extract (F2): the same checks, then the AI reads the bill.
-POST /api/v1/bills/check   (F3): the corrected figures as JSON -> report or
-                                 refusal. No AI, no database.
+POST /api/v1/bills/check   (F3, F4): the corrected figures as JSON -> report
+                                 or refusal. No AI, no database; rates from
+                                 the tariff file loaded at start-up.
 
 The routes stay thin: the rules live in app/services (upload.py,
 extraction.py, checks.py).
@@ -27,6 +28,7 @@ from app.services import upload
 from app.services.checks import find_refusal, run_checks
 from app.services.extraction import build_providers, extract
 from app.services.providers.base import Provider
+from app.services.tariff import TariffBook
 from app.services.usage_log import LogStore
 
 router = APIRouter()
@@ -61,6 +63,11 @@ def get_log_store(request: Request) -> LogStore:
     from app.services.postgres_log import PostgresLogStore
 
     return PostgresLogStore.from_settings(request.app.state.settings)
+
+
+def get_tariffs(request: Request) -> TariffBook:
+    """The official tariff file, read and checked once when the app started."""
+    return request.app.state.tariffs
 
 
 # --- shared checks ---
@@ -130,8 +137,11 @@ async def read_bill(
 
 
 @router.post(CHECK_PATH, response_model=CheckReply, responses=CHECK_ERROR_RESPONSES)
-def check_bill(corrected: CheckRequest) -> CheckReply:
-    """Check the arithmetic of a bill the user has corrected (F3, ADR-019).
+def check_bill(
+    corrected: CheckRequest,
+    tariffs: Annotated[TariffBook, Depends(get_tariffs)],
+) -> CheckReply:
+    """Check a bill the user has corrected: arithmetic (F3, ADR-019) and rates (F4, ADR-020).
 
     The page sends the figures it got from /extract, after the user's
     corrections. Nothing is stored, so "check again" just sends them again.
@@ -154,4 +164,4 @@ def check_bill(corrected: CheckRequest) -> CheckReply:
             "Bill is missing. A K-Electric bill needs its figures to be checked.",
             422,
         )
-    return run_checks(corrected.bill)
+    return run_checks(corrected.bill, tariffs)
