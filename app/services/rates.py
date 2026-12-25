@@ -306,6 +306,11 @@ def compare_charges(bill: BillRecord, basis: RateBasis | None) -> Comparison | N
     None unless every number is there: exactly one Fixed Charges row with an
     amount, at least one variable row, an amount on every variable row, and
     a sanctioned load. A partial list is never added up.
+    Also None when the variable rows' units are missing or do not add up to
+    the meter units (within UNITS_TOLERANCE): a row is then probably missing
+    or misread. Example: dev-03 without its second variable row would show a
+    false difference of -780.60. One row of 160 units at 13.01 does add up,
+    so it still shows its difference of 247.00.
     Example (dev-09): variable charged 9115.00, expected 8275.00; total
     charged 9465.00, expected 8625.00, difference 840.00, estimate 163.80.
     Never changes a check's status.
@@ -317,6 +322,9 @@ def compare_charges(bill: BillRecord, basis: RateBasis | None) -> Comparison | N
     load = usable_load(bill)
     if (len(fixed_rows) != 1 or fixed_rows[0].amount is None or not variable_rows
             or any(row.amount is None for row in variable_rows) or load is None):
+        return None
+    variable_units = total([row.units for row in variable_rows])
+    if variable_units is None or abs(round(variable_units - basis.units, 2)) > UNITS_TOLERANCE:
         return None
     fixed = amounts(fixed_rows[0].amount, basis.slab.fixed_per_kw * load)
     variable = amounts(sum(row.amount for row in variable_rows),

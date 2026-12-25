@@ -466,6 +466,40 @@ def test_comparison_never_adds_up_a_partial_list():
     assert run(data).comparison is None
 
 
+def test_comparison_is_null_when_a_variable_row_is_missing():
+    # Fix of 25 Dec 2026: protected 160 units with only the first row (100 at 5).
+    # The rows cover 100 units, the meter 160: no false difference of -480.
+    report = run(protected_bill(second=None))
+
+    assert report.comparison is None
+    assert report.tariff is not None  # the tariff was used; only the rupees are missing
+
+
+def test_comparison_is_null_when_variable_units_are_missing():
+    data = rate_bill()
+    data["charge_rows"][VARIABLE]["units"] = None
+
+    assert run(data).comparison is None
+
+
+@pytest.mark.parametrize("row_units, shown", [(199, True), (201, True), (198.99, False),
+                                              (201.01, False)])
+def test_variable_units_must_add_up_to_the_meter_units(row_units, shown):
+    data = rate_bill()
+    data["charge_rows"][VARIABLE]["units"] = row_units
+
+    assert (run(data).comparison is not None) == shown
+
+
+def test_one_row_with_all_the_units_still_gets_a_comparison():
+    # Protected 160 units on one row at 8: the units add up, so the
+    # difference is shown: 1280 charged, 100 x 5 + 60 x 8 = 980 expected.
+    comparison = run(protected_bill(first=(160, 8.0), second=None)).comparison
+
+    assert comparison.variable.model_dump() == {"charged": 1280.0, "expected": 980.0,
+                                                "difference": 300.0}
+
+
 def test_comparison_is_null_when_no_tariff_was_used():
     assert run(rate_bill(bill_month="Jan-27")).comparison is None
 
@@ -521,6 +555,32 @@ def test_ac12_numbers_with_the_golden_bills(case_id, difference, estimate):
 
     assert report.comparison.total.difference == difference
     assert report.comparison.tax_estimate == estimate
+
+
+def golden_bill(case_id: str, edit=None) -> BillRecord:
+    data = copy.deepcopy(golden_case(case_id)["bill"])
+    if edit is not None:
+        edit(data)
+    return BillRecord.model_validate(data)
+
+
+def test_dev_03_without_its_second_variable_row_has_no_comparison():
+    def drop_second(data):
+        del data["charge_rows"][2]  # "Variable Upto 200 Units (Protected)"
+
+    report = check_rates(golden_bill("dev-03", drop_second), load_tariffs())
+
+    assert report.comparison is None  # not the false -780.60
+
+
+def test_dev_03_on_one_row_at_the_second_rate_shows_247():
+    def one_row(data):
+        del data["charge_rows"][2]
+        data["charge_rows"][1].update(units=160, rate=13.01, amount=2081.60)
+
+    report = check_rates(golden_bill("dev-03", one_row), load_tariffs())
+
+    assert report.comparison.variable.difference == 247.0
 
 
 def test_dev_09_total_charged_and_expected():
