@@ -7,6 +7,9 @@ starlette==1.10.0
 uvicorn[standard]==0.56.0
 python-multipart==0.0.34
 jinja2==3.1.6
+# Reads the tariff file tariffs/ke_residential.yaml (F4, ADR-020). Already installed
+# through uvicorn[standard]; pinned here because the app imports it itself.
+PyYAML==6.0.5
 pydantic-settings==2.16.4
 # Database (Neon Postgres). Scaffolding in M1, first table in M2.
 sqlalchemy==2.1.10

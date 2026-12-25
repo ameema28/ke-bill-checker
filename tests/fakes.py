@@ -1,11 +1,15 @@
 """Stand-ins used by the extraction tests: a fake clock, scripted providers and a
 log store whose database can be made to fail. Nothing here touches the network.
 """
+import copy
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
+import yaml
+
 from app.services.providers.base import ProviderFailure, ProviderReply, Usage
+from app.services.tariff import TariffBook, parse_tariffs
 from app.services.usage_log import InMemoryLogStore, LogStoreUnavailable
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -117,3 +121,49 @@ class FakeLogStore(InMemoryLogStore):
         if self.fail_finish:
             raise ConnectionError("database went away")
         super().finish(row_id, **values)
+
+
+# --- a made-up tariff (F4 AC15) ---
+# Round numbers, NOT the official rates, so the logic tests can be redone by
+# hand and a new real tariff can never break them. Bill months Jan-26 to Dec-26.
+MADE_UP_VERSION = {
+    "id": "TEST-ROUND-NUMBERS",
+    "source_title": "Made-up tariff for tests",
+    "source_url": "https://example.org/made-up-tariff.pdf",
+    "source_pages": "1",
+    "effective_from": date(2025, 12, 1),
+    "first_bill_month": "Jan-26",
+    "last_bill_month": "Dec-26",
+    "rules_as_of": date(2026, 1, 1),
+    "verified_on": date(2026, 1, 1),
+    "sanctioned_load_below_kw": 5,
+    "lifeline_rates": [2, 3],
+    "protected": [
+        {"upto": 100, "rate": 5, "fixed_per_kw": 50},
+        {"upto": 200, "rate": 8, "fixed_per_kw": 80},
+    ],
+    "unprotected": [
+        {"upto": 100, "rate": 10, "fixed_per_kw": 100},
+        {"upto": 200, "rate": 20, "fixed_per_kw": 400},
+        {"upto": 300, "rate": 30, "fixed_per_kw": 500},
+        {"upto": 700, "rate": 40, "fixed_per_kw": 600},
+        {"upto": None, "rate": 50, "fixed_per_kw": 700},
+    ],
+}
+
+
+def made_up_version(**changes) -> dict:
+    """A copy of the made-up version, with some fields changed."""
+    version = copy.deepcopy(MADE_UP_VERSION)
+    version.update(changes)
+    return version
+
+
+def tariff_text(*versions: dict) -> str:
+    """Versions as the text of a tariff file (YAML), like the real file."""
+    return yaml.safe_dump(list(versions), sort_keys=False)
+
+
+def made_up_tariffs() -> TariffBook:
+    """The made-up tariff, read through the same parser as the real file."""
+    return parse_tariffs(tariff_text(MADE_UP_VERSION))

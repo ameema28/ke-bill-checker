@@ -2,7 +2,9 @@
 
 Every bill here uses INVENTED round numbers, not the golden set or a real
 bill, so a reader can redo each sum by hand. AC numbers refer to
-docs/REQUIREMENTS.md, section F3.
+docs/REQUIREMENTS.md, section F3. The report also runs R1 and R2 (F4); here
+they use the made-up tariff from tests/fakes.py (tests/unit/test_rates.py
+tests them in detail).
 """
 import ast
 import copy
@@ -22,9 +24,15 @@ from app.services.checks import (
     combine,
     find_refusal,
     is_small_due,
+    make_part,
     run_checks,
     total,
 )
+from tests.fakes import made_up_tariffs
+
+# The made-up tariff gives 20 per unit and 400 per kW for 101-200 units, so
+# the clean bill below also passes R1 and R2.
+TARIFFS = made_up_tariffs()
 
 # An invented clean bill: every sum agrees.
 #   charges 400 + 4000 - 40 + 30 + 300 + 400 = 5090.00
@@ -33,6 +41,8 @@ from app.services.checks import (
 #   LPS 5% of 5090 = 254.50, 10% = 509.00
 CLEAN = {
     "bill_month": "Jan-26",
+    "tariff_code": "Residential A1-R",
+    "sanctioned_load_kw": 1,
     "meter_rows": [{"register_name": "Energy", "previous_reading": 1000,
                     "current_reading": 1200, "units_kwh": 200}],
     "no_of_months": 1,
@@ -87,9 +97,9 @@ def warn_parts(result):
 
 
 def test_the_invented_clean_bill_passes_every_check():
-    report = run_checks(bill())
+    report = run_checks(bill(), TARIFFS)
 
-    assert [check.status for check in report.checks] == [OK] * 7
+    assert [check.status for check in report.checks] == [OK] * 9
     assert report.overall == "ok"
 
 
@@ -118,6 +128,29 @@ def test_close_enough(printed, expected, status):
 def test_tolerances_are_one():
     assert MONEY_TOLERANCE_RS == 1.0
     assert UNITS_TOLERANCE == 1.0
+
+
+# Raw sums that sit on or near a half cent, where rounding used to split
+# "our sum" and "difference" (fix of 25 Dec 2026).
+HALF_CENT_SUMS = [514.525, 514.5249999, 514.5250001, 514.535, 514.515, 513.525, 515.535,
+                  1.005, 2.675, 1000.005]
+
+
+@pytest.mark.parametrize("raw_expected", HALF_CENT_SUMS)
+def test_a_part_never_shows_three_numbers_that_disagree(raw_expected):
+    part = make_part("FCA Jul-26", 514.53, raw_expected, MONEY_TOLERANCE_RS)
+
+    assert part.expected == round(raw_expected, 2)
+    # The difference shown is exactly "on the bill" minus "our sum" as shown.
+    assert part.difference == round(part.printed - part.expected, 2)
+    # And the status follows the difference shown.
+    assert part.status == (OK if abs(part.difference) <= MONEY_TOLERANCE_RS else WARN)
+
+
+def test_the_example_from_the_bug_report():
+    part = make_part("FCA Jul-26", 514.53, 514.525, MONEY_TOLERANCE_RS)
+
+    assert (part.expected, part.difference) in {(514.52, 0.01), (514.53, 0.0)}
 
 
 # --- AC4: combine ---
@@ -531,30 +564,31 @@ def test_no_refusal_for_a_ke_bill(the_bill):
 
 
 def test_report_lists_the_checks_in_order():
-    report = run_checks(bill())
+    report = run_checks(bill(), TARIFFS)
 
     assert report.status == "report"
-    assert [check.id for check in report.checks] == ["A1", "A2", "A3", "A4", "A5", "M1", "M2"]
+    assert [check.id for check in report.checks] == ["A1", "A2", "A3", "A4", "A5", "R1", "R2",
+                                                     "M1", "M2"]
     assert all(check.title and check.message for check in report.checks)
 
 
 def test_any_warning_makes_the_bill_worth_checking():
-    report = run_checks(bill(setter(bill_charge_mode="AVG", no_of_months=None)))
+    report = run_checks(bill(setter(bill_charge_mode="AVG", no_of_months=None)), TARIFFS)
 
     assert report.overall == "worth_checking"
-    assert report.summary.startswith("1 of 7 checks is worth checking.")
+    assert report.summary.startswith("1 of 9 checks is worth checking.")
     assert "1 could not run" in report.summary
 
 
 def test_a_check_that_could_not_run_makes_the_bill_incomplete():
-    report = run_checks(bill(setter(bill_charge_mode=None, no_of_months=None)))
+    report = run_checks(bill(setter(bill_charge_mode=None, no_of_months=None)), TARIFFS)
 
     assert report.overall == "incomplete"
-    assert report.summary.startswith("2 of 7 checks could not run")
+    assert report.summary.startswith("2 of 9 checks could not run")
 
 
 def test_an_empty_bill_is_never_called_ok():
-    report = run_checks(BillRecord())
+    report = run_checks(BillRecord(), TARIFFS)
 
     assert report.overall == "incomplete"
     assert {check.status for check in report.checks} == {CANT_CHECK}
@@ -574,15 +608,19 @@ def every_report():
         d.update(electricity_charges=1.0, lps_5_amount=1.0, bill_charge_mode="AVG",
                  no_of_months=0),
     ))
-    return [run_checks(bill()), run_checks(all_warn), run_checks(BillRecord()),
-            run_checks(bill(setter(previous_dues=500.0)))]
+    # all_warn: 999 units fall in the made-up open slab (50 per unit, 700 per
+    # kW), so the rate checks R1 and R2 warn too.
+    return [run_checks(bill(), TARIFFS), run_checks(all_warn, TARIFFS),
+            run_checks(BillRecord(), TARIFFS),
+            run_checks(bill(setter(previous_dues=500.0)), TARIFFS)]
 
 
 def test_every_warning_says_misread_and_compare_with_the_bill():
     warnings = [check for report in every_report() for check in report.checks
                 if check.status == WARN]
 
-    assert {check.id for check in warnings} == {"A1", "A2", "A3", "A4", "A5", "M1", "M2"}
+    assert {check.id for check in warnings} == {"A1", "A2", "A3", "A4", "A5", "R1", "R2", "M1",
+                                                "M2"}
     for check in warnings:
         assert "misread" in check.message, check.id
         assert "compare it with your bill first" in check.message, check.id

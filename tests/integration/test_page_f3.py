@@ -51,7 +51,7 @@ def f3_legal_lines() -> list[str]:
 def test_legal_text_has_the_f3_sentences():
     assert f3_legal_lines() == [
         "Your corrections are sent to our server for the checks and are not saved.",
-        "Rates are not compared with the official tariff yet.",
+        "We compare the per-unit rate and the fixed charge with the official tariff. Other charges and taxes are only checked as sums.",
     ]
 
 
@@ -184,12 +184,63 @@ def test_any_change_hides_the_old_report(script):
 
 
 def test_a_reply_for_old_numbers_is_dropped(script):
-    # formVersion goes up on every edit, add, remove (formChanged) and new read.
-    assert script.count("formVersion += 1;") == 3
-    assert "await sendCheck(bill, formVersion);" in script
+    # formVersion goes up on every edit, add, remove (formChanged) and when a
+    # new form is built (buildForm). A new read moves readGeneration instead.
+    assert script.count("formVersion += 1;") == 2
+    assert "await sendCheck(bill, formVersion, readGeneration);" in script
     assert "if (sentVersion !== formVersion) {" in script
     stale_check = script.index("if (sentVersion !== formVersion) {")
     assert stale_check < script.index("showReport(reply);", stale_check)
+
+
+def function_body(script: str, signature: str) -> str:
+    """The text of one function, from its signature to the next top-level one."""
+    start = script.index(signature)
+    return script[start:script.index("\n    }\n", start)]
+
+
+def test_a_check_reply_for_an_earlier_bill_is_dropped_without_a_word(script):
+    # Fix of 25 Dec 2026: a check still running when a new bill was read used
+    # to write "You changed a number. Check again." onto the NEW form.
+    assert script.count("readGeneration += 1;") == 1
+    body = function_body(script, "async function sendCheck(")
+    generation_check = body.index("if (sentGeneration !== readGeneration) {")
+    # It comes before the STALE test, and it clears the message instead.
+    assert generation_check < body.index("if (sentVersion !== formVersion) {")
+    dropped = body[generation_check:body.index("}", generation_check)]
+    assert 'checkMessage.textContent = "";' in dropped
+    assert "STALE" not in dropped
+
+
+def test_a_new_form_clears_any_old_message(script):
+    body = function_body(script, "function buildForm(")
+    assert 'checkMessage.textContent = "";' in body
+    assert "hideReport();" in body
+
+
+def test_a_read_that_builds_no_form_gives_the_previous_form_back(script):
+    # Fix of 25 Dec 2026: after a failed new upload the corrected form stayed hidden.
+    assert 'const PREVIOUS_FORM = "The form below is still your previous bill.";' in script
+    submit = script.split('uploadForm.addEventListener("submit"', 1)[1].split("\n    });", 1)[0]
+    assert "const hadForm = !correction.hidden;" in submit
+    assert "newForm = await readBill();" in submit
+    restore = submit.split("if (!newForm && hadForm) {", 1)[1].split("}", 1)[0]
+    assert "correction.hidden = false;" in restore
+    assert 'statusLine.textContent = statusLine.textContent + " " + PREVIOUS_FORM;' in restore
+    # It runs in "finally", so it also follows a reply that threw.
+    assert submit.index("} finally {") < submit.index("if (!newForm && hadForm) {")
+
+
+def test_only_a_new_form_counts_as_a_new_read(script):
+    # readBill says true only through showReading, and showReading says true
+    # only after building the form; every other way out says false, so
+    # errors, another company's bill and "not a bill" all give the old form back.
+    read_returns = re.findall(r"return[^;]*;", function_body(script, "async function readBill("))
+    assert set(read_returns) == {"return false;", "return showReading(reply);"}
+    assert len(read_returns) == 4
+    show = function_body(script, "function showReading(")
+    assert re.findall(r"return[^;]*;", show) == ["return false;", "return false;", "return true;"]
+    assert show.index("buildForm(reply.bill);") < show.index("return true;")
 
 
 def test_add_and_remove_count_as_changes(script):
@@ -258,6 +309,16 @@ CASES = {
 }
 
 
+# Replies from Vercel itself (not our JSON) and the sentence each one gets.
+PLATFORM_STATUSES = [413, 429, 504, 500]
+PLATFORM_SENTENCES = [
+    "The file is too large. The limit is 4 MB.",
+    "Too many bills from this connection in a short time. Please wait 10 minutes and try again.",
+    "Reading your bill took too long. Please try again in a few minutes.",
+    "Something went wrong. Please try again.",
+]
+
+
 def node_or_skip() -> str:
     node = shutil.which("node")
     if node is None:
@@ -281,6 +342,8 @@ def helper_results(page, tmp_path_factory) -> dict:
         + "\nconst results = {};"
         + "\nfor (const name of Object.keys(inputs)) {"
         + " results[name] = inputs[name].map(function (x) { return helpers[name](x); }); }"
+        + "\nresults.messageForPlatformReply = " + json.dumps(PLATFORM_STATUSES)
+        + ".map(function (status) { return messageForPlatformReply(status, \"4\"); });"
         + "\nconsole.log(JSON.stringify(results));"
     )
     path = tmp_path_factory.mktemp("node") / "helpers.js"
@@ -311,3 +374,8 @@ def test_page_helper(helper_results, helper, index):
 def test_error_messages_say_what_to_write(helper_results):
     assert helper_results["normaliseMonth"][5] == {"error": "Please write it like Sep-26."}
     assert helper_results["parseNumber"][10] == {"error": "Please write a number, like 12020.24."}
+
+
+def test_platform_replies_get_plain_sentences(helper_results):
+    # 429 without our JSON comes from the Vercel firewall rule on reading bills.
+    assert helper_results["messageForPlatformReply"] == PLATFORM_SENTENCES

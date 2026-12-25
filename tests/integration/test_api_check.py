@@ -14,11 +14,11 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.bills import get_log_store, get_providers
+from app.api.bills import get_log_store, get_providers, get_tariffs
 from app.core.config import Settings
 from app.core.limits import CHECK_PATH, UPLOAD_PATH
 from app.main import create_app
-from tests.fakes import golden_case
+from tests.fakes import golden_case, made_up_tariffs
 from tests.integration.test_api_f1 import assert_error
 from tests.unit.test_checks import CLEAN
 
@@ -31,6 +31,17 @@ def must_not_be_used():
 
 @pytest.fixture
 def client():
+    """The app with the made-up tariff (round numbers), which the invented bill passes."""
+    app = create_app(SETTINGS)
+    app.dependency_overrides[get_providers] = must_not_be_used
+    app.dependency_overrides[get_log_store] = must_not_be_used
+    app.dependency_overrides[get_tariffs] = made_up_tariffs
+    return TestClient(app)
+
+
+@pytest.fixture
+def real_client():
+    """The app exactly as deployed: the real tariff file, loaded at start-up."""
     app = create_app(SETTINGS)
     app.dependency_overrides[get_providers] = must_not_be_used
     app.dependency_overrides[get_log_store] = must_not_be_used
@@ -64,21 +75,59 @@ def test_clean_bill_gets_an_ok_report(client):
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"status", "overall", "summary", "checks"}
+    assert set(body) == {"status", "overall", "summary", "checks", "tariff", "comparison"}
     assert body["status"] == "report"
     assert body["overall"] == "ok"
-    assert [check["id"] for check in body["checks"]] == ["A1", "A2", "A3", "A4", "A5", "M1", "M2"]
+    assert [check["id"] for check in body["checks"]] == ["A1", "A2", "A3", "A4", "A5", "R1", "R2",
+                                                         "M1", "M2"]
+    assert body["tariff"] == {"id": "TEST-ROUND-NUMBERS", "source_title": "Made-up tariff for tests",
+                              "source_url": "https://example.org/made-up-tariff.pdf",
+                              "rules_as_of": "2026-01-01", "category": "unprotected"}
+    assert body["comparison"] == {
+        "fixed": {"charged": 400.0, "expected": 400.0, "difference": 0.0},
+        "variable": {"charged": 4000.0, "expected": 4000.0, "difference": 0.0},
+        "total": {"charged": 4400.0, "expected": 4400.0, "difference": 0.0},
+        "tax_estimate": None,
+    }
     for check in body["checks"]:
         assert set(check) == {"id", "title", "status", "message", "parts"}
         for part in check["parts"]:
             assert set(part) == {"label", "status", "printed", "expected", "difference"}
 
 
-def test_golden_dev_01_through_the_api(client):
-    response = send(client, bill=golden_case("dev-01")["bill"])
+def test_golden_dev_01_through_the_api(real_client):
+    response = send(real_client, bill=golden_case("dev-01")["bill"])
 
     assert response.status_code == 200
-    assert response.json()["overall"] == "ok"
+    body = response.json()
+    assert body["overall"] == "ok"
+    assert body["summary"] == "All 9 checks agree."
+    assert body["tariff"]["id"] == "SRO-279-2026-AnnexC"
+    assert body["tariff"]["source_url"].startswith("https://")
+    assert body["comparison"]["total"]["difference"] == 0.0
+
+
+def test_golden_dev_09_gets_the_comparison_and_the_estimate(real_client):
+    body = send(real_client, bill=golden_case("dev-09")["bill"]).json()
+
+    statuses = {check["id"]: check["status"] for check in body["checks"]}
+    assert (statuses["R1"], statuses["R2"]) == ("warn", "ok")
+    assert body["comparison"]["total"] == {"charged": 9465.0, "expected": 8625.0,
+                                           "difference": 840.0}
+    assert body["comparison"]["tax_estimate"] == 163.8
+
+
+def test_a_month_without_rate_rules_gets_cant_check(real_client):
+    bill = golden_case("dev-01")["bill"] | {"bill_month": "Jan-27"}
+
+    body = send(real_client, bill=bill).json()
+
+    rate_checks = [check for check in body["checks"] if check["id"] in ("R1", "R2")]
+    assert [check["status"] for check in rate_checks] == ["cant_check", "cant_check"]
+    assert all(check["message"] == "Rate rules for this bill month are not loaded."
+               for check in rate_checks)
+    assert body["overall"] == "incomplete"
+    assert body["tariff"] is None and body["comparison"] is None
 
 
 def test_a_warning_reaches_the_reply_with_its_numbers(client):
@@ -99,7 +148,8 @@ def test_a_missing_number_reaches_the_reply_as_null(client):
     body = send(client, bill=invented_bill(bill_charge_mode=None)).json()
 
     assert body["overall"] == "incomplete"
-    assert body["checks"][5]["status"] == "cant_check"
+    m1 = next(check for check in body["checks"] if check["id"] == "M1")
+    assert m1["status"] == "cant_check"
 
 
 # --- AC2: refusals ---
@@ -271,18 +321,27 @@ def test_check_request_without_content_length_returns_411(client):
 
 def test_logs_hold_no_bill_values_or_labels(client, caplog):
     caplog.set_level(logging.DEBUG)  # everything, from every library
-    bill = invented_bill(bill_month="Mar-24", bill_charge_mode="PRIVATE-MODE-Z")
-    bill["charge_rows"][1].update(label="PRIVATE-LABEL-Q7", amount=98765.43)
+    bill = invented_bill(bill_charge_mode="PRIVATE-MODE-Z")
+    # A protected label and an odd rate, so R1 and R2 run and warn with them.
+    bill["charge_rows"][1].update(label="PRIVATE-LABEL-Q7 (Protected)", amount=98765.43,
+                                  rate=19.8765)
+    bill["charge_rows"][0].update(rate=432.1987)
+    month_bill = invented_bill(bill_month="Mar-24")
     bad = invented_bill()
     bad["secret_field_name"] = "PRIVATE-VALUE-88"
 
     ok_reply = send(client, bill=bill)
+    month_reply = send(client, bill=month_bill)
     bad_reply = send(client, bill=bad)
 
     assert ok_reply.status_code == 200
+    assert month_reply.status_code == 200
+    rate_checks = {c["id"]: c["status"] for c in ok_reply.json()["checks"]}
+    assert (rate_checks["R1"], rate_checks["R2"]) == ("warn", "warn")  # they really ran
     assert bad_reply.status_code == 422
     for private in ["PRIVATE-LABEL-Q7", "98765.43", "PRIVATE-MODE-Z", "Mar-24",
-                    "secret_field_name", "PRIVATE-VALUE-88", "Variable Upto", "6040.0"]:
+                    "secret_field_name", "PRIVATE-VALUE-88", "Variable Upto", "6040.0",
+                    "19.8765", "432.1987", "Protected", "TEST-ROUND-NUMBERS"]:
         assert private not in caplog.text, private
     # And the lines we do want are there.
     assert f"path={CHECK_PATH} status=200" in caplog.text

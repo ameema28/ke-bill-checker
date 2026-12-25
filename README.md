@@ -21,8 +21,8 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
 |---|---|---|
 | F1 | Web app, health check, upload checks, Docker, CI, deployment | deployed (24 Dec 2026) |
 | F2 | AI reads the numbers (Gemini, with Claude as fallback), cost log and daily cap | live (25 Dec 2026, version 0.4.0) |
-| F3 | Correction form, arithmetic checks, polite refusals | built (25 Dec 2026, version 0.5.0); live after the merge |
-| F4 | Official rate checks, expected vs charged, report | planned |
+| F3 | Correction form, arithmetic checks, polite refusals | live (25 Dec 2026, version 0.5.0) |
+| F4 | Official rate checks, expected vs charged, report | built (25 Dec 2026, version 0.6.0); live after the merge |
 | F5 | Complaint draft | planned |
 
 ## What works today
@@ -39,6 +39,15 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
   words as well as colour (OK / Worth checking / Can't check), with the numbers on the bill and our sum.
   "Worth checking" always says that a number may have been misread and asks you to compare it with your
   bill first. Change any number and the old report disappears; checking again needs no new upload.
+- **Official rate checks (F4):** R1 compares each per-unit rate (and its units) and R2 the fixed charge per
+  kW (and its kW) with the official K-Electric tariff, S.R.O. 279(I)/2026 Annex-C, for bill months Apr-26
+  to Dec-26. Under the result the page shows a small table **Charged / Official rate / Difference** for the
+  fixed charges, the variable charges and their total, in rupees. When the difference is more than Rs 1,
+  an **estimate** of the taxes on it is shown, worked out with the share of taxes on your bill. The source
+  is a link to the official PDF, with "Rules as of" the date we last compared our copy with it. A
+  "Worth checking" here says the number is different from the official table we loaded and may have
+  been misread. The rates live in one file, `tariffs/ke_residential.yaml`, checked when the app starts
+  (sources: `tariffs/SOURCES.md`); a new tariff is a new entry in that file, not new code.
 - Time-of-use bills and bills for more than one month still get the form, so a misread value can be
   fixed; the check then explains politely that they aren't supported yet. Another company's bill, or a
   file that is not a bill, is refused straight after the read.
@@ -46,10 +55,15 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
   `{"document_type": "ke_bill" | "other_bill" | "not_a_bill", "bill": {...} or null, "read_by": "gemini" | "claude"}`.
   `bill` is null for another company's bill or a file that is not a bill.
 - `POST /api/v1/bills/check` takes `{"document_type", "bill"}` (the same shape) as JSON and replies
-  `{"status": "report", "overall": "ok" | "worth_checking" | "incomplete", "summary", "checks": [...]}` or
+  `{"status": "report", "overall": "ok" | "worth_checking" | "incomplete", "summary", "checks": [...],
+  "tariff": {...} or null, "comparison": {...} or null}` or
   `{"status": "refused", "reason": "not_a_bill" | "not_ke" | "tou" | "multi_month", "message"}`. Each check
   has an id, title, status, sentence and parts (label, status, printed, expected, difference). A missing
-  number is never treated as 0, and a bill is never called "ok" if a check could not run.
+  number is never treated as 0, and a bill is never called "ok" if a check could not run. The checks come
+  in the order A1–A5, R1, R2, M1, M2. `tariff` names the official version used (id, source_title,
+  source_url, rules_as_of, category); `comparison` holds fixed, variable and total, each with charged,
+  expected and difference (charged − expected), plus `tax_estimate`. Both are null when the rates could
+  not be compared; `comparison` is also null when a number or a row it needs is missing.
 - Every request to the AI is logged (time, service, model, outcome, time taken, tokens, cost) and counted
   against a daily cost cap and a per-minute limit (see below).
 - `POST /api/v1/bills/upload` (from F1) still checks size and type only, with no AI call.
@@ -88,7 +102,7 @@ This is the text the page shows (from [docs/LEGAL_TEXT.md](docs/LEGAL_TEXT.md)):
 Above the correction form the page also says:
 
 - Your corrections are sent to our server for the checks and are not saved.
-- Rates are not compared with the official tariff yet.
+- We compare the per-unit rate and the fixed charge with the official tariff. Other charges and taxes are only checked as sums.
 
 **The AI services' data policies** (what they do with the file we send):
 
@@ -120,6 +134,9 @@ The app reads bills with paid AI keys from a public link, so spending is limited
   00:00 Pakistan time), new reads get 429 `daily_cap_reached` until midnight.
 - **Per minute:** at most `MAX_CALLS_PER_MINUTE` (default 10) AI calls start in any 60 seconds, for all users
   together. More get 429 `too_many_requests`.
+- **Per connection (Vercel firewall, planned):** at most 10 reads from one IP address in 10 minutes. Vercel
+  answers the 11th with its own 429 (not our JSON) before our code runs; the page says "Too many bills from
+  this connection in a short time. Please wait 10 minutes and try again." Steps: `docs/DEPLOY.md` section 5.
 - Each call first **reserves** a row in the request log, in one short locked database transaction that
   also checks both limits. So many people at once cannot all slip past the limit. If the database cannot
   be reached, no AI call is made (503).
@@ -195,14 +212,15 @@ app/            the application
   api/          routes: pages, health, upload, extract, check
   core/         settings, errors, request size limits, route paths, request log line, database connection
   models/       request and reply shapes (api.py) and database tables (db.py: request_log)
-  services/     upload rules, extraction chain, AI adapters, prices, request log and limits, checks
+  services/     upload rules, extraction chain, AI adapters, prices, request log and limits, checks,
+                tariff file (tariff.py) and rate checks (rates.py)
   templates/    the HTML page (correction form and report)
   schemas.py    the bill fields the AI extracts (no personal fields)
 migrations/     database changes (Alembic), run by hand, never by the app
 tests/          unit, integration and Postgres tests
 tools/          synthetic bill images, golden set fix scripts, try_extract (one real read, by hand)
 eval/           golden set and its SHA-256
-tariffs/        rate sources (rate files arrive with F4)
+tariffs/        the official tariff (ke_residential.yaml) and where every rate comes from (SOURCES.md)
 docs/           requirements, decisions, bill layout, legal text, deployment
 vercel.json     Vercel region and files left out of the deployed function
 ```
@@ -227,16 +245,22 @@ python tools/make_bill_images.py --split all --out eval/images
 
 - The AI can misread a number. Accuracy has not been measured yet (M5). The form lets you correct it; the
   checks only see the numbers in the form.
-- Only the arithmetic is checked. **Rates are not compared with the official tariff yet** (F4), so a bill
-  can add up and still use a wrong rate.
+- Only the per-unit rate and the fixed charge are compared with the official tariff (S.R.O. 279(I)/2026,
+  bill months Apr-26 to Dec-26). FCA, adjustments, PHL and taxes are only checked as sums. Bills outside
+  those months, lifeline, time-of-use, 5 kW and above, and protected bills above 200 units get "Can't
+  check" for the rates. A Jan-27 bill stays "Can't check" until a new official tariff is added.
+- "Protected" is taken from the bill's own label; we do not check whether you qualify.
+- The golden test cases were written from the same official table, so they test our logic, not the table.
+  The table was compared with the PDF by hand (`tariffs/SOURCES.md`).
 - The amount payable is compared with the month's total only when the earlier dues are within ±Rs 1
   (small dues like −0.45 are common because people pay whole rupees). With larger dues that part says
   "Can't check", because we have not confirmed how earlier dues are added, and the result is "incomplete".
 - The checks allow a difference of up to Rs 1 (or 1 unit), because KE rounds lines and some totals.
 - The whole file goes to the AI service, including any personal details printed on it. Only blacking them
   out before uploading stops that.
-- The cost cap and the per-minute limit are shared by everyone: one person can use up the day. A limit per
-  user comes later (F4).
+- The cost cap and the per-minute limit are shared by everyone. A Vercel firewall rule (at most 10 reads per
+  connection in 10 minutes, steps in `docs/DEPLOY.md`) is planned to stop one person using up the day; until
+  Amy has added it, one person can. Its 429 is Vercel's, not our JSON; the page explains it.
 - The cap counts costs after each call. Calls still running are not counted yet, and a call that timed out
   has no known cost, so the real spend can go slightly over the cap.
 - Logged costs use paid-tier prices. On a free-tier key they overstate the real cost.

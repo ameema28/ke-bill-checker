@@ -1,4 +1,7 @@
-"""Arithmetic checks A1-A5, M1, M2 and the refusals (F3, ADR-019).
+"""Arithmetic checks A1-A5, M1, M2, the refusals, and the whole report (F3, ADR-019).
+
+The rate checks R1 and R2 live in rates.py (F4, ADR-020); run_checks puts
+them in their place in the report.
 
 Plain Python only (ADR-002): no AI call, no database, no web framework. Each
 check takes the corrected bill and returns a CheckResult, so every rule can be
@@ -14,23 +17,31 @@ Three rules hold everywhere:
 """
 from app.models.api import CheckPart, CheckRefusal, CheckReport, CheckResult
 from app.schemas import BillRecord, DocumentType, RowKind
+from app.services import rates
+from app.services.tariff import TariffBook
+# The building blocks live in compare.py, shared with the rate checks. They are
+# imported by name, so "from app.services.checks import close_enough" still works.
+from app.services.compare import (  # noqa: F401 (some are re-exported for callers)
+    CANT_CHECK,
+    MISREAD_ADVICE,
+    MONEY_TOLERANCE_RS,
+    OK,
+    UNITS_TOLERANCE,
+    WARN,
+    close_enough,
+    combine,
+    difference,
+    make_part,
+    plus,
+    result,
+    times,
+    total,
+)
 
-OK = "ok"
-WARN = "warn"
-CANT_CHECK = "cant_check"
-
-# KE rounds every line to 2 decimals and some totals to whole rupees, and we
-# keep money as floats (ADR-011), so sums may differ a little without anything
-# being wrong. Up to 1 is accepted (ADR-019).
-MONEY_TOLERANCE_RS = 1.0
-UNITS_TOLERANCE = 1.0
 # People pay whole rupees, so real bills carry dues such as -0.45. Up to this
 # size the amount payable is still compared with the month's total (A4 d).
 SMALL_DUES_RS = 1.0
 
-CHECK_COUNT = 7
-
-MISREAD_ADVICE = "A number may have been misread: please compare it with your bill first."
 DUES_NOT_CONFIRMED = (
     "The amount payable was not compared with the total: the bill has earlier dues, "
     "and we have not confirmed how earlier dues are added."
@@ -48,72 +59,6 @@ REFUSAL_MESSAGES = {
 # --- building blocks ---
 
 
-def close_enough(printed: float | None, expected: float | None, tolerance: float) -> str:
-    """Compare a printed number with the number our sum gives.
-
-    round(..., 2) removes float noise (100.0 - 98.99 = 1.0100000000000051),
-    so a difference of exactly 1.00 is inside and 1.01 is outside.
-    Examples (tolerance 1.0):
-        close_enough(100.0, 99.0, 1.0)  -> "ok"
-        close_enough(100.0, 98.99, 1.0) -> "warn"
-        close_enough(None, 99.0, 1.0)   -> "cant_check"
-    """
-    if printed is None or expected is None:
-        return CANT_CHECK
-    return OK if abs(round(printed - expected, 2)) <= tolerance else WARN
-
-
-def difference(printed: float | None, expected: float | None) -> float | None:
-    """printed - expected with 2 decimals, or None if either is missing.
-
-    Example: difference(8775.0, 8275.0) -> 500.0
-    """
-    if printed is None or expected is None:
-        return None
-    return round(printed - expected, 2)
-
-
-def make_part(label: str, printed: float | None, expected: float | None,
-              tolerance: float) -> CheckPart:
-    """One comparison, with its status and difference filled in."""
-    return CheckPart(
-        label=label,
-        status=close_enough(printed, expected, tolerance),
-        printed=printed,
-        expected=None if expected is None else round(expected, 2),
-        difference=difference(printed, expected),
-    )
-
-
-def total(values: list[float | None]) -> float | None:
-    """Add up numbers; None if any is missing or if there is nothing to add.
-
-    An empty list gives None, not 0: if no charge rows were found, comparing
-    Electricity Charges with 0 would raise a false alarm.
-    Examples:
-        total([350.0, 8275.0]) -> 8625.0
-        total([350.0, None])   -> None
-        total([])              -> None
-    """
-    if not values or any(value is None for value in values):
-        return None
-    return round(sum(values), 2)
-
-
-def times(a: float | None, b: float | None) -> float | None:
-    """a x b, or None if either is missing."""
-    if a is None or b is None:
-        return None
-    return a * b
-
-
-def plus(a: float | None, b: float | None) -> float | None:
-    """a + b, or None if either is missing."""
-    if a is None or b is None:
-        return None
-    return a + b
-
-
 def is_small_due(value: float | None) -> bool:
     """True if a due is known and within +/- SMALL_DUES_RS.
 
@@ -121,32 +66,6 @@ def is_small_due(value: float | None) -> bool:
     is_small_due(1.01) -> False, is_small_due(None) -> False
     """
     return value is not None and abs(round(value, 2)) <= SMALL_DUES_RS
-
-
-def combine(statuses: list[str]) -> str:
-    """One status for a check from the status of its parts.
-
-    Any warn -> warn; else any cant_check -> cant_check; else ok.
-    No parts at all -> cant_check (nothing was compared).
-    Examples:
-        combine(["ok", "warn", "cant_check"]) -> "warn"
-        combine(["ok", "cant_check"])         -> "cant_check"
-        combine([])                           -> "cant_check"
-    """
-    if not statuses:
-        return CANT_CHECK
-    if WARN in statuses:
-        return WARN
-    if CANT_CHECK in statuses:
-        return CANT_CHECK
-    return OK
-
-
-def result(check_id: str, title: str, parts: list[CheckPart], sentences: dict[str, str]) -> CheckResult:
-    """Wrap parts into a CheckResult; the sentence is chosen by the combined status."""
-    status = combine([part.status for part in parts])
-    return CheckResult(id=check_id, title=title, status=status,
-                       message=sentences[status], parts=parts)
 
 
 # --- the checks ---
@@ -363,7 +282,9 @@ def check_m2(bill: BillRecord) -> CheckResult:
     })
 
 
-CHECKS = (check_a1, check_a2, check_a3, check_a4, check_a5, check_m1, check_m2)
+# The report's order is A1-A5, then the rate checks R1, R2, then M1, M2.
+ARITHMETIC_CHECKS = (check_a1, check_a2, check_a3, check_a4, check_a5)
+MODE_CHECKS = (check_m1, check_m2)
 
 
 # --- refusals and the whole report ---
@@ -389,29 +310,35 @@ def find_refusal(document_type: DocumentType, bill: BillRecord | None) -> CheckR
     return CheckRefusal(status="refused", reason=reason, message=REFUSAL_MESSAGES[reason])
 
 
-def run_checks(bill: BillRecord) -> CheckReport:
+def run_checks(bill: BillRecord, tariffs: TariffBook) -> CheckReport:
     """Run every check in order and give the overall result.
 
+    tariffs: the official tariff file, loaded when the app started.
     Overall: any warn -> worth_checking; else any cant_check -> incomplete;
-    else ok. A bill is never called ok if a check could not run.
-    Example: dev-01 (a clean bill) -> overall "ok", 7 checks "ok".
+    else ok. A bill is never called ok if a check could not run. The count
+    comes from the list itself, so a new check cannot make it wrong.
+    Example: dev-01 (a clean bill) with the real file -> overall "ok", 9 checks "ok".
     """
-    checks = [check(bill) for check in CHECKS]
+    rate_report = rates.check_rates(bill, tariffs)
+    checks = ([check(bill) for check in ARITHMETIC_CHECKS]
+              + [rate_report.r1, rate_report.r2]
+              + [check(bill) for check in MODE_CHECKS])
+    count = len(checks)
     warned = sum(check.status == WARN for check in checks)
     not_run = sum(check.status == CANT_CHECK for check in checks)
 
     if warned:
         overall = "worth_checking"
         verb = "is" if warned == 1 else "are"
-        summary = f"{warned} of {CHECK_COUNT} checks {verb} worth checking. {MISREAD_ADVICE}"
+        summary = f"{warned} of {count} checks {verb} worth checking. {MISREAD_ADVICE}"
         if not_run:
             summary += f" {not_run} could not run."
     elif not_run:
         overall = "incomplete"
-        summary = (f"{not_run} of {CHECK_COUNT} checks could not run, so we cannot say that the"
+        summary = (f"{not_run} of {count} checks could not run, so we cannot say that the"
                    " whole bill adds up.")
     else:
         overall = "ok"
-        summary = (f"All {CHECK_COUNT} checks agree. Rates are not compared with the official"
-                   " tariff yet.")
-    return CheckReport(status="report", overall=overall, summary=summary, checks=checks)
+        summary = f"All {count} checks agree."
+    return CheckReport(status="report", overall=overall, summary=summary, checks=checks,
+                       tariff=rate_report.tariff, comparison=rate_report.comparison)

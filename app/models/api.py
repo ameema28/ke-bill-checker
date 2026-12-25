@@ -4,6 +4,7 @@ FastAPI checks our own replies against these and lists them at /docs, so the
 shape a caller receives cannot drift by accident.
 """
 import math
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -159,22 +160,61 @@ class CheckPart(BaseModel):
 
 
 class CheckResult(BaseModel):
-    """One check (A1-A5, M1, M2) with its parts and one plain sentence."""
+    """One check (A1-A5, R1, R2, M1, M2) with its parts and one plain sentence."""
 
-    id: Literal["A1", "A2", "A3", "A4", "A5", "M1", "M2"]
+    id: Literal["A1", "A2", "A3", "A4", "A5", "R1", "R2", "M1", "M2"]
     title: str
     status: CheckStatus
     message: str
     parts: list[CheckPart]
 
 
+class TariffUsed(BaseModel):
+    """The official tariff version that R1 and R2 used (F4), so a person can check it."""
+
+    id: str  # e.g. "SRO-279-2026-AnnexC"
+    source_title: str
+    source_url: str  # always https (checked when the tariff file is loaded)
+    rules_as_of: date
+    category: Literal["protected", "unprotected"]  # from the bill's own label
+
+
+class Amounts(BaseModel):
+    """Rupees: charged = on the bill, expected = from the official table,
+    difference = charged - expected, computed from the two rounded numbers."""
+
+    charged: float
+    expected: float
+    difference: float
+
+
+class Comparison(BaseModel):
+    """Expected vs charged for the fixed and variable charges (F4).
+
+    tax_estimate is an ESTIMATE of the taxes on the total difference, using
+    the bill's own tax ratio; null when the difference is Rs 1 or less, or a
+    number it needs is missing. It never changes a check's status.
+    """
+
+    fixed: Amounts
+    variable: Amounts
+    total: Amounts
+    tax_estimate: float | None
+
+
 class CheckReport(BaseModel):
-    """Reply when the bill could be checked. checks are always in the order A1-A5, M1, M2."""
+    """Reply when the bill could be checked. checks are always in the order A1-A5, R1, R2, M1, M2.
+
+    tariff is null when no tariff version could be used for this bill;
+    comparison is null then too, or when a number it needs is missing.
+    """
 
     status: Literal["report"]
     overall: Literal["ok", "worth_checking", "incomplete"]
     summary: str  # one sentence for the whole bill, e.g. how many checks could not run
     checks: list[CheckResult]
+    tariff: TariffUsed | None
+    comparison: Comparison | None
 
 
 class CheckRefusal(BaseModel):

@@ -68,7 +68,7 @@ def test_health_returns_ok_and_version(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.5.0"}
+    assert response.json() == {"status": "ok", "version": "0.6.0"}
 
 
 def test_health_works_without_database_url():
@@ -96,7 +96,10 @@ def test_home_page_has_form_and_legal_text(client):
     # The privacy note itself is the F2 text since slice C (tests/integration/test_page_f2.py).
     assert "What happens to your bill" in page
     assert "Your bill stays private." not in page  # old heading, replaced 25 Dec 2026
-    assert "This report checks" not in page  # arrives with the report (F4)
+    # The F4 report note is in the page but hidden; it is shown only with a report.
+    note = page.split('id="report-note" hidden>', 1)[1].split("</div>", 1)[0]
+    assert "This report checks" in note
+    assert page.count("This report checks") == 1
     assert "{rules_as_of}" not in page  # no unfilled placeholder
     # The page states the limit the server really enforces.
     assert "up to 4 MB" in page

@@ -8,8 +8,9 @@
   Look and logic are kept apart, so the page can be restyled without touching
   the script (ADR-019):
   - The script finds elements only by id and data- attributes.
-  - It only sets text, values, hidden, disabled, aria-* and data-status.
-    It never sets a class or a style; the CSS below decides how things look.
+  - It only sets text, values, hidden, disabled, aria-*, data-status, a
+    table header's scope and a link's href, rel and target. It never sets a
+    class or a style; the CSS below decides how things look.
   - Values are shown only with textContent / value (as text, never as HTML).
 -->
 <head>
@@ -61,6 +62,15 @@
     #report article[data-status="ok"] { border-left-color: #2e7d32; background: #edf7ee; }
     #report li[data-status="warn"] { font-weight: bold; }
     #report[data-status="refused"] { border: 1px solid #b35900; background: #fff3e6; padding: 0.5rem 0.75rem; }
+    /* Expected vs charged (F4). The table scrolls inside its box, never the page. */
+    #report section { margin: 0 0 1rem; }
+    #report h3 { font-size: 1.05rem; }
+    [data-role="table-scroll"] { overflow-x: auto; max-width: 100%; }
+    #report table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+    #report caption { text-align: left; font-size: 0.9rem; color: #444; padding-bottom: 0.25rem; }
+    #report th, #report td { border-bottom: 1px solid #ccc; padding: 0.3rem 0.4rem; text-align: right; white-space: nowrap; }
+    #report th[scope="row"], #report thead th:first-child { text-align: left; white-space: normal; }
+    #report a { overflow-wrap: anywhere; }
     footer { margin-top: 2rem; font-size: 0.9rem; }
   </style>
 </head>
@@ -97,7 +107,7 @@
       <p>Read by AI. Please compare these numbers with your bill.</p>
       <p id="read-by"></p>
       <p>Your corrections are sent to our server for the checks and are not saved.</p>
-      <p>Rates are not compared with the official tariff yet.</p>
+      <p>We compare the per-unit rate and the fixed charge with the official tariff. Other charges and taxes are only checked as sums.</p>
     </div>
 
     <!-- novalidate: our script checks the boxes and puts its own message next to each one. -->
@@ -143,6 +153,12 @@
     </form>
 
     <section id="report" hidden></section>
+    <!-- Shown under every report (docs/LEGAL_TEXT.md, F4). -->
+    <div class="notice" id="report-note" hidden>
+      <p>This report checks the arithmetic on your bill and compares the per-unit rate and the fixed charge with the official tariff we have loaded.</p>
+      <p>It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread).</p>
+      <p>For an official answer, contact K-Electric (118) or NEPRA.</p>
+    </div>
   </section>
 
   <footer>
@@ -219,6 +235,109 @@
       const text = value.toFixed(Math.min(4, Math.max(2, decimals)));
       return /^-0\.0+$/.test(text) ? text.slice(1) : text;
     }
+
+    // A reply that is not our JSON comes from the hosting platform (Vercel):
+    // 413 = body over its own limit, 429 = the firewall rule on reading
+    // bills (per connection), 504 = the request ran too long.
+    function messageForPlatformReply(status, maxUploadMb) {
+      if (status === 413) {
+        return "The file is too large. The limit is " + maxUploadMb + " MB.";
+      }
+      if (status === 429) {
+        return "Too many bills from this connection in a short time. Please wait 10 minutes and try again.";
+      }
+      if (status === 504) {
+        return "Reading your bill took too long. Please try again in a few minutes.";
+      }
+      return "Something went wrong. Please try again.";
+    }
+
+    // The report's words and number formats.
+    const STATUS_WORDS = { ok: "OK", warn: "Worth checking", cant_check: "Can't check" };
+    // These checks compare units, not rupees.
+    const UNIT_CHECKS = ["A1", "A3", "M2"];
+    // These compare with the official tariff, not with a sum of the bill (F4).
+    const RATE_CHECKS = ["R1", "R2"];
+    // Display only (boxes never use commas). The locale is fixed, so every
+    // visitor sees 12,020.24 whatever their browser is set to. A negative
+    // number keeps its minus sign; no word is added to it.
+    const MONEY = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "negative",
+    });
+    const UNITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, signDisplay: "negative" });
+    // Rates as KE prints them: at least 2 decimals, up to 4 (33.10, 0.5194).
+    const RATES = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2, maximumFractionDigits: 4, signDisplay: "negative",
+    });
+    const NO_COMPARISON = "We could not work out the difference in rupees because a number or a row is missing.";
+    const COMPARISON_ROWS = [["fixed", "Fixed charges"], ["variable", "Variable charges"], ["total", "Total of the two"]];
+
+    // R1 and R2 parts about units or kW are counts; the others are rates.
+    function isCountPart(label) {
+      return /: units$/.test(label) || /kW = sanctioned load$/.test(label);
+    }
+
+    // One part as a sentence:
+    // "Variable Upto 300 Units: Worth checking. On the bill 8,775.00; our sum 8,275.00; difference 500.00."
+    // R1/R2: "Variable Upto 300 Units: rate: Worth checking. On the bill 36.46; official 33.10; difference 3.36."
+    function partLine(checkId, part) {
+      const rateCheck = RATE_CHECKS.indexOf(checkId) !== -1;
+      let format = MONEY;
+      if (UNIT_CHECKS.indexOf(checkId) !== -1 || (rateCheck && isCountPart(part.label))) {
+        format = UNITS;
+      } else if (rateCheck) {
+        format = RATES;
+      }
+      let compared = "our sum";
+      if (rateCheck) {
+        compared = /kW = sanctioned load$/.test(part.label) ? "sanctioned load" : "official";
+      }
+      const bits = [];
+      if (part.printed !== null) {
+        bits.push("On the bill " + format.format(part.printed));
+      }
+      if (part.expected !== null) {
+        const word = bits.length ? compared : compared.charAt(0).toUpperCase() + compared.slice(1);
+        bits.push(word + " " + format.format(part.expected));
+      }
+      if (part.difference !== null) {
+        bits.push("difference " + format.format(part.difference));
+      }
+      const words = part.label + ": " + (STATUS_WORDS[part.status] || part.status) + ".";
+      return bits.length ? words + " " + bits.join("; ") + "." : words;
+    }
+
+    // The comparison as table rows: [what, charged, official, difference].
+    function comparisonRows(comparison) {
+      return COMPARISON_ROWS.map(function (row) {
+        const amounts = comparison[row[0]];
+        return [row[1], MONEY.format(amounts.charged), MONEY.format(amounts.expected),
+                MONEY.format(amounts.difference)];
+      });
+    }
+
+    // Always says "Estimate": it uses the bill's own share of taxes.
+    function estimateLine(value) {
+      return "Estimate: the taxes on this difference come to about Rs " + MONEY.format(value) +
+        " (worked out with the share of taxes on your bill).";
+    }
+
+    // "2026-12-25" -> "25 Dec 2026"; anything else is shown as it came.
+    function formatDay(text) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text));
+      const month = match ? MONTH_NAMES[Number(match[2]) - 1] : undefined;
+      return month ? Number(match[3]) + " " + month + " " + match[1] : String(text);
+    }
+
+    // Only an https address is ever made into a link; anything else -> null.
+    function safeLink(text) {
+      try {
+        const url = new URL(String(text));
+        return url.protocol === "https:" ? url.href : null;
+      } catch (error) {
+        return null;
+      }
+    }
     // --- end of pure helpers ---
 
     const uploadForm = document.getElementById("upload-form");
@@ -230,6 +349,7 @@
     const checkButton = document.getElementById("check-button");
     const checkMessage = document.getElementById("check-message");
     const report = document.getElementById("report");
+    const reportNote = document.getElementById("report-note");
     const usageDetails = document.getElementById("usage-details");
     // Filled in by the server from the same setting it enforces.
     const maxUploadMb = "{{ max_upload_mb }}";
@@ -238,6 +358,7 @@
     const WAITING = "Reading your bill... this can take up to a minute.";
     const CHECKING = "Checking...";
     const STALE = "You changed a number. Check again.";
+    const PREVIOUS_FORM = "The form below is still your previous bill.";
     const AI_NAMES = { gemini: "Google Gemini", claude: "Anthropic Claude" };
 
     // Each box of the form: [field name, label, kind]. The same lists build
@@ -321,6 +442,9 @@
     // reply is shown only if the number is still the one it was sent with;
     // otherwise it belongs to numbers that are no longer in the form.
     let formVersion = 0;
+    // Goes up when a new read starts. A check sent before it belongs to the
+    // form of the earlier bill, so its reply is dropped (see sendCheck).
+    let readGeneration = 0;
     // A unique number for each new row, so box ids never repeat after a remove.
     let rowCounter = 0;
     // A reading is a paid AI call; a second click must not start another.
@@ -338,18 +462,30 @@
       }
       reading = true;
       readButton.disabled = true;
+      // Remembered so that a read that builds no new form can give the
+      // person's corrected form back instead of hiding it for good.
+      const hadForm = !correction.hidden;
       // The form will hold another bill: a check still running is now old.
-      formVersion += 1;
+      readGeneration += 1;
       correction.hidden = true;
       statusLine.textContent = WAITING;
+      let newForm = false;
       try {
-        await readBill();
+        newForm = await readBill();
       } finally {
         reading = false;
         readButton.disabled = false;
+        if (!newForm && hadForm) {
+          // Every case without a new form: no connection, a platform or
+          // server error, another company's bill, not a bill. The figures
+          // already typed are kept, and the message says whose they are.
+          correction.hidden = false;
+          statusLine.textContent = statusLine.textContent + " " + PREVIOUS_FORM;
+        }
       }
     });
 
+    // True only when a new correction form was built from the reply.
     async function readBill() {
       let response;
       try {
@@ -358,7 +494,7 @@
         // No reply at all: the connection dropped, which can happen when a
         // very large file is refused before it has finished arriving.
         statusLine.textContent = "The upload did not go through. Check your connection and that the file is under " + maxUploadMb + " MB.";
-        return;
+        return false;
       }
 
       let reply;
@@ -368,25 +504,15 @@
         // A reply that is not our JSON comes from the hosting platform, not
         // from our app: Vercel answers a body over its own limit with 413,
         // and a request that ran too long with 504.
-        statusLine.textContent = messageForPlatformReply(response.status);
-        return;
+        statusLine.textContent = messageForPlatformReply(response.status, maxUploadMb);
+        return false;
       }
 
       if (!response.ok) {
         statusLine.textContent = messageForError(response.status, reply);
-        return;
+        return false;
       }
-      showReading(reply);
-    }
-
-    function messageForPlatformReply(status) {
-      if (status === 413) {
-        return "The file is too large. The limit is " + maxUploadMb + " MB.";
-      }
-      if (status === 504) {
-        return "Reading your bill took too long. Please try again in a few minutes.";
-      }
-      return "Something went wrong. Please try again.";
+      return showReading(reply);
     }
 
     function messageForError(status, reply) {
@@ -408,11 +534,11 @@
     function showReading(reply) {
       if (reply.document_type === "other_bill") {
         statusLine.textContent = "This looks like another company's bill. This checker only reads K-Electric residential bills.";
-        return;
+        return false;
       }
       if (reply.document_type === "not_a_bill" || !reply.bill) {
         statusLine.textContent = "This doesn't look like an electricity bill. Please upload a photo or PDF of your K-Electric bill.";
-        return;
+        return false;
       }
       // Time-of-use and multi-month bills get the form too: a misread value
       // can be corrected, and the refusal comes after "Check my bill".
@@ -420,6 +546,7 @@
       readBy.textContent = "Read by: " + (AI_NAMES[reply.read_by] || reply.read_by);
       buildForm(reply.bill);
       correction.hidden = false;
+      return true;
     }
 
     // --- building the form ---
@@ -584,6 +711,7 @@
 
     function hideReport() {
       report.hidden = true;
+      reportNote.hidden = true;
       report.replaceChildren();
     }
 
@@ -700,14 +828,14 @@
       hideReport();
       checkMessage.textContent = CHECKING;
       try {
-        await sendCheck(bill, formVersion);
+        await sendCheck(bill, formVersion, readGeneration);
       } finally {
         checking = false;
         checkButton.disabled = false;
       }
     });
 
-    async function sendCheck(bill, sentVersion) {
+    async function sendCheck(bill, sentVersion, sentGeneration) {
       let response;
       let reply = null;
       try {
@@ -719,6 +847,13 @@
         reply = await response.json();
       } catch (error) {
         reply = null;
+      }
+      if (sentGeneration !== readGeneration) {
+        // A new bill was read (or is being read) since this check was sent:
+        // the reply belongs to the earlier form. Dropped without a word, so
+        // no old "You changed a number" lands on the new form.
+        checkMessage.textContent = "";
+        return;
       }
       if (sentVersion !== formVersion) {
         // The numbers changed while we waited: this answer is about old numbers.
@@ -741,18 +876,9 @@
 
     // --- the report ---
 
-    const STATUS_WORDS = { ok: "OK", warn: "Worth checking", cant_check: "Can't check" };
     const OVERALL_WORDS = { ok: "OK", worth_checking: "Worth checking", incomplete: "Can't check everything" };
     // Warnings first, then what could not be checked, then what agrees.
     const STATUS_ORDER = { warn: 0, cant_check: 1, ok: 2 };
-    // These checks compare units, not rupees.
-    const UNIT_CHECKS = ["A1", "A3", "M2"];
-    // Display only (boxes never use commas). The locale is fixed, so every
-    // visitor sees 12,020.24 whatever their browser is set to.
-    const MONEY = new Intl.NumberFormat("en-US", {
-      minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "negative",
-    });
-    const UNITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, signDisplay: "negative" });
 
     function showReport(reply) {
       report.replaceChildren();
@@ -767,7 +893,14 @@
         report.dataset.status = reply.overall;
         heading.textContent = "Result: " + (OVERALL_WORDS[reply.overall] || reply.overall);
         report.append(heading, make("p", reply.summary));
+        if (reply.tariff) {
+          report.append(comparisonBlock(reply.comparison));
+        }
         sortedChecks(reply.checks).forEach(function (check) { report.append(checkBlock(check)); });
+        if (reply.tariff) {
+          report.append(sourceBlock(reply.tariff));
+        }
+        reportNote.hidden = false;
       }
       report.hidden = false;
       // Phone and screen reader users are taken to the answer.
@@ -798,21 +931,61 @@
       return block;
     }
 
-    // "Variable Upto 300 Units: Worth checking. On the bill 8,775.00; our sum 8,275.00; difference 500.00."
-    function partLine(checkId, part) {
-      const format = UNIT_CHECKS.indexOf(checkId) !== -1 ? UNITS : MONEY;
-      const bits = [];
-      if (part.printed !== null) {
-        bits.push("On the bill " + format.format(part.printed));
+    // Expected vs charged, in rupees (F4). Shown only when a tariff was used.
+    function comparisonBlock(comparison) {
+      const block = make("section");
+      block.dataset.role = "comparison";
+      block.append(make("h3", "Expected vs charged"));
+      if (!comparison) {
+        block.append(make("p", NO_COMPARISON));
+        return block;
       }
-      if (part.expected !== null) {
-        bits.push((bits.length ? "our" : "Our") + " sum " + format.format(part.expected));
+      const table = make("table");
+      table.append(make("caption", "Fixed and variable charges, in rupees. Difference = charged minus official."));
+      const head = make("thead");
+      const headRow = make("tr");
+      ["", "Charged", "Official rate", "Difference"].forEach(function (title) {
+        const cell = make("th", title);
+        cell.scope = "col";
+        headRow.append(cell);
+      });
+      head.append(headRow);
+      const body = make("tbody");
+      comparisonRows(comparison).forEach(function (cells) {
+        const row = make("tr");
+        const what = make("th", cells[0]);
+        what.scope = "row";
+        row.append(what, make("td", cells[1]), make("td", cells[2]), make("td", cells[3]));
+        body.append(row);
+      });
+      table.append(head, body);
+      const scroll = make("div");
+      scroll.dataset.role = "table-scroll";
+      scroll.append(table);
+      block.append(scroll);
+      if (comparison.tax_estimate !== null) {
+        block.append(make("p", estimateLine(comparison.tax_estimate)));
       }
-      if (part.difference !== null) {
-        bits.push("difference " + format.format(part.difference));
+      return block;
+    }
+
+    // Which official document was used, and how current our copy of its rules is.
+    function sourceBlock(tariff) {
+      const block = make("section");
+      block.dataset.role = "source";
+      const source = make("p", "Source: ");
+      const address = safeLink(tariff.source_url);
+      if (address) {
+        const link = make("a", tariff.source_title);
+        link.href = address;
+        link.rel = "noopener noreferrer";
+        link.target = "_blank";
+        source.append(link);
+      } else {
+        source.append(tariff.source_title);  // a text node, never HTML
       }
-      const words = part.label + ": " + (STATUS_WORDS[part.status] || part.status) + ".";
-      return bits.length ? words + " " + bits.join("; ") + "." : words;
+      block.append(source, make("p", "Rules as of " + formatDay(tariff.rules_as_of)));
+      return block;
     }
   </script>
 </body>

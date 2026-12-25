@@ -60,19 +60,21 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   questions at the end of every task.
 
 ## Current status (25 Dec 2026)
-F1/M1 and F2/M2 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version 0.4.0
-since 25 Dec 2026). M2 is done: POST /api/v1/bills/extract (Gemini, Claude fallback), request_log
+F1/M1, F2/M2 and F3/M3 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version
+0.5.0 since 25 Dec 2026, PR #2). M2 is done: POST /api/v1/bills/extract (Gemini, Claude fallback), request_log
 on Neon (migration 0002) with the daily cap and per-minute limit, page with the F2 privacy text and
 read-only tables. Live checks 10-16 passed (docs/DEPLOY.md section 5; dev-01 read 99 of 99 scored
 fields, one read, not an accuracy figure); 7-9 from M1 are still unmeasured. Postgres tests in
 tests/postgres skip on Amy's PC (Windows Application Control blocks the psycopg DLL) and run in CI
 against postgres:18. Still open: is the Gemini key paid or free tier (privacy, ADR-018)?
 No accuracy figure until the M5 evaluation.
-M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) is built on feat/m3-checks,
-version 0.5.0, not yet merged or live: slice 1 (POST /api/v1/bills/check, pure checks in
-app/services/checks.py, size gate 64 KB, plain 422 messages) approved; slice 2 (editable form and
-report on the page, Node tests of the page helpers with NODE_TESTS_REQUIRED=1 in CI) awaiting review.
-Next: merge, live checks 17-21 (docs/DEPLOY.md section 5), then F4 (R1-R2, tariff file).
+M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) is live as 0.5.0: POST
+/api/v1/bills/check, pure checks in app/services/checks.py, editable form and report on the page.
+Live checks 17, 18, 19, 21 passed; 20 (phone) postponed.
+M4 (F4: R1-R2, tariff file tariffs/ke_residential.yaml, expected vs charged, ADR-020) is in progress
+on feat/m4-tariff, version 0.6.0: slice 1 (tariff file, app/services/tariff.py and rates.py, API
+fields `tariff` and `comparison`) approved with 3 fixes; slice 2 (page, README, DEPLOY checks 22-27,
+Vercel firewall steps) awaiting review. Next: merge, live checks 22-27, firewall rule, then F5.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
