@@ -1,6 +1,6 @@
 # BILL_LAYOUT.md — K-Electric residential bill spec (SOURCE OF TRUTH for extraction)
 
-Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 Nov 2026. Personal values deliberately NOT recorded. Updated 8 Dec 2026: input formats, refusal list synced, tariff sources.
+Source: 3 real KE bills (Bill Month Sep-26, new layout) + back page, viewed 21 Nov 2026. Personal values deliberately NOT recorded. Updated 8 Dec 2026: input formats, refusal list synced, tariff sources. Updated 25 Dec 2026 from 3 more real bills: ToU labels, FCA units, small dues (A4).
 
 ## Hard rules
 - Only fields listed under "EXTRACT" are extracted. Nothing else.
@@ -40,9 +40,10 @@ Bill Calculation header:
 
 Bill Calculation rows (each: label, units, rate, amount; units/rate may be blank):
 - Fixed Charges (units = kW, rate = Rs/kW)
-- Variable charge line(s) — label carries slab, e.g. "Variable Upto 300 Units", "Variable Upto 100 Units (Protected)"; ToU bills have off-peak/peak lines (exact labels unconfirmed)
+- Variable charge line(s) — label carries slab, e.g. "Variable Upto 300 Units", "Variable Upto 100 Units (Protected)"; ToU bills have the lines "Variable Off Peak" / "Variable Peak" (confirmed on real bills, 25 Dec 2026)
 - Uniform Quarterly Adjustment (1 or 2 lines; fractional units; rate may be negative)
-- FCA (with month label, e.g. "FCA Jul-26")
+- FCA (with month label, e.g. "FCA Jul-26"). Its units belong to the FCA month, not this month (confirmed 25 Dec 2026), so they need not equal this month's units
+- Balances: real bills carry small dues such as −0.45, because people pay whole rupees; the payable within due date is then the current month's total rounded to a whole rupee (3 real bills, 25 Dec 2026)
 - Additional Surcharge (PHL)
 - subtotal: Electricity Charges
 - taxes: Electricity Duty, Sales Tax u/s 3(1), MUCT (KMC) (any may be absent)
@@ -66,7 +67,7 @@ Only the current reading_date is shown. Previous reading date only from last mon
 | A1 | units = current − previous reading | readings, units | Can't check |
 | A2 | each row units × rate = amount (±Rs 1) | calc rows | Can't check per row |
 | A3 | UQA units sum = total units | UQA rows, units | Can't check |
-| A4 | rows sum to Electricity Charges; taxes sum to Taxes and Duties; total; payable | calc rows, subtotals | Can't check |
+| A4 | rows sum to Electricity Charges; taxes sum to Taxes and Duties; total; payable = total (±Rs 1), only when previous and remaining dues are both within ±Rs 1 (ADR-019) | calc rows, subtotals, dues | Can't check (also for larger dues) |
 | A5 | LPS 5%/10% = 5%/10% of "Electricity Charges" (subtotal before taxes), ±Rs 1; payable with LPS = payable within due date + LPS (confirmed on 3 real Oct-26 bills, 8 Dec 2026) | payable, LPS lines | Can't check |
 | R1 | variable rate matches official tariff for category + units + bill month | units, rate, label, bill_month | Can't check "rate rules not loaded" |
 | R2 | fixed Rs/kW matches tariff slab | sanctioned load, fixed row | Can't check |
