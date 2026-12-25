@@ -244,6 +244,18 @@ and 25 each make **one** paid read; checking itself is free.
 | 26 | Phone | not yet run |
 | 27 | Logs hold no rate or label | not yet run |
 
+Before the merge, the page was run by hand in headless Chrome at 375 px against the app on this PC, started
+with no AI key and no database (so no read could reach an AI service). A read was simulated by giving the
+page's own `showReading()` the dev bill; **Check my bill** then called the local `/check`. Results:
+dev-01 "Result: OK", "All 9 checks agree.", table differences 0.00, source link https with
+`rel="noopener noreferrer"`, "Rules as of 25 Dec 2026"; Jan-27 in the same form gave "You changed a number.
+Check again.", then R1 and R2 "Can't check" and "Result: Can't check everything" with no table; dev-09 R1
+first (36.46 against 33.10), total difference 840.00, estimate 163.80; dev-03 R1 OK with two lines; dev-03
+without its second variable row showed "We could not work out the difference in rupees because a number or
+a row is missing."; dev-03 with its rows swapped gave R1 OK; uploading a fake `.jpg` after a check gave our
+415 sentence plus "The form below is still your previous bill." with the form and its values still shown.
+The page width stayed 375 px in every step; the table fits without scrolling.
+
 ### Vercel firewall rule: at most 10 reads per connection in 10 minutes — done by Amy: not yet
 
 The daily cap and the per-minute limit count all users together. This rule stops one connection from using
