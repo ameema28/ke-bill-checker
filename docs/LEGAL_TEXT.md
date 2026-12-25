@@ -6,7 +6,7 @@ Unofficial — not affiliated with K-Electric. Information only, not financial o
 ## Privacy note, F2 extraction (shown now)
 On the page since M2 slice C (25 Dec 2026), in the same change that pointed the form at `/api/v1/bills/extract`. Text written 24 Dec 2026. A test compares every line below with the page (`tests/integration/test_page_f2.py`).
 
-**Your bill stays private.**
+**What happens to your bill**
 - To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if Gemini is down. That includes anything printed on it, such as your name and account number. That service's own data policy applies (link in the README).
 - So please black out your name, address, account number and CNIC (if shown) before uploading.
 - We never extract, store or log personal details. We only read the billing figures (units, charges, taxes, dates).

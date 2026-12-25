@@ -41,8 +41,12 @@ def test_legal_text_still_has_the_f2_section():
     # Guards the test below: if the heading changed, it would check nothing.
     lines = f2_privacy_lines()
 
-    assert lines[0] == "Your bill stays private."
+    assert lines[0] == "What happens to your bill"
     assert len(lines) == 7
+
+
+def test_page_no_longer_shows_the_old_heading(page):
+    assert "Your bill stays private." not in page
 
 
 def test_page_shows_the_f2_privacy_text_exactly(page):
@@ -71,6 +75,45 @@ def test_page_has_the_waiting_and_result_texts(page):
     assert "Not found on the bill" in page
     # The button is disabled while waiting, so a double click costs one call.
     assert "button.disabled = true" in page
+
+
+def test_page_explains_the_dash(page):
+    assert "A dash (–) means no value was found there." in page
+    assert 'const DASH = "–";' in page
+
+
+def test_blank_meter_mdi_shows_a_dash(page):
+    # Meter columns: register, previous, current, units, MDI. Only MDI gets the dash.
+    assert '["text", "text", "text", "text", "dash"]' in page
+
+
+def test_charges_and_taxes_format_only_the_amount_as_money(page):
+    # Columns: label, units, rate, amount. Rates such as 0.5194 must stay as
+    # printed, so the Rate column is "dash", never "money".
+    assert page.count('["text", "dash", "dash", "money"]') == 2
+
+
+def test_totals_and_subtotals_are_money(page):
+    assert 'fieldTable("Totals (Rs)", "money",' in page
+    assert 'fieldTable("Bill details", "text",' in page
+    assert 'addCell(tableRow, "td", totalRow[1], "money")' in page
+
+
+def test_money_format_does_not_depend_on_the_browser_locale(page):
+    # en-IN would group 120000 as 1,20,000.00; a fixed locale keeps 120,000.00.
+    assert 'new Intl.NumberFormat("en-US"' in page
+    assert "minimumFractionDigits: 2" in page
+    assert "maximumFractionDigits: 2" in page
+    # -0 and -0.001 show as 0.00, not -0.00.
+    assert 'signDisplay: "negative"' in page
+    assert "toLocaleString" not in page
+
+
+def test_a_missing_amount_is_never_shown_as_zero(page):
+    # The missing check runs before formatMoney, so null never reaches it.
+    missing_check = page.index("if (missing) {")
+    money_call = page.index("formatMoney(value) : String(value)")
+    assert missing_check < money_call
 
 
 @pytest.mark.parametrize(

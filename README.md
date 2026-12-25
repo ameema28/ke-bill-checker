@@ -29,7 +29,9 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
 
 - A page where you upload a JPEG, PNG or PDF of your bill (up to 4 MB) and press **Read my bill**. An AI
   service reads the billing figures, and the page shows them in read-only tables: bill details, meter,
-  charges, taxes, totals and usage history. A value the AI could not find shows as "Not found on the bill".
+  charges, taxes, totals and usage history. A blank MDI, Units or Rate cell shows a dash (–); any other
+  value the AI could not find shows as "Not found on the bill". Amounts, subtotals and totals are shown
+  with commas and 2 decimals (12,020.24); rates, units and readings are shown as printed.
   The page says which AI read the bill and asks you to compare the numbers with your bill. Nothing is
   checked yet: that comes with F3 and F4.
 - `POST /api/v1/bills/extract` does the same for programs. It replies
@@ -58,7 +60,7 @@ The file type is decided by the file's first bytes, not by its name. Errors alwa
 
 This is the text the page shows (from [docs/LEGAL_TEXT.md](docs/LEGAL_TEXT.md)):
 
-**Your bill stays private.**
+**What happens to your bill**
 - To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if
   Gemini is down. That includes anything printed on it, such as your name and account number. That
   service's own data policy applies (link in the README).

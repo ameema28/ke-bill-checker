@@ -93,7 +93,8 @@ def test_home_page_has_form_and_legal_text(client):
     assert page.count("not affiliated with K-Electric") == 1
     assert "not financial or legal advice" in page
     # The privacy note itself is the F2 text since slice C (tests/integration/test_page_f2.py).
-    assert "Your bill stays private." in page
+    assert "What happens to your bill" in page
+    assert "Your bill stays private." not in page  # old heading, replaced 25 Dec 2026
     assert "This report checks" not in page  # arrives with the report (F4)
     assert "{rules_as_of}" not in page  # no unfilled placeholder
     # The page states the limit the server really enforces.

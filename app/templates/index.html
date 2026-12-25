@@ -35,7 +35,7 @@
 
   <section>
     <h2>Privacy</h2>
-    <p><strong>Your bill stays private.</strong></p>
+    <p><strong>What happens to your bill</strong></p>
     <ul>
       <li>To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if Gemini is down. That includes anything printed on it, such as your name and account number. That service's own data policy applies (link in the README).</li>
       <li>So please black out your name, address, account number and CNIC (if shown) before uploading.</li>
@@ -71,6 +71,18 @@
 
     const WAITING = "Reading your bill... this can take up to a minute.";
     const NOT_FOUND = "Not found on the bill";
+    // A blank Units, Rate or MDI cell is normal on a KE bill, so it gets a
+    // quiet dash instead of the long sentence.
+    const DASH = "–";
+    // Money is always shown as 12,020.24. The locale is fixed to en-US because
+    // the browser's own locale could change the grouping: India (en-IN) writes
+    // 120000 as 1,20,000.00. signDisplay "negative" drops the minus from zero,
+    // so -0 and -0.001 show as 0.00, not -0.00.
+    const MONEY = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      signDisplay: "negative",
+    });
     const AI_NAMES = { gemini: "Google Gemini", claude: "Anthropic Claude" };
 
     // Each reading is a paid AI call, so a second click while one is running
@@ -165,10 +177,11 @@
       const notice = make("div", "", "notice");
       notice.append(make("p", "Read by AI. Please compare these numbers with your bill."));
       notice.append(make("p", "Read by: " + (AI_NAMES[reply.read_by] || reply.read_by)));
+      notice.append(make("p", "A dash (–) means no value was found there."));
       resultArea.append(notice);
 
       const bill = reply.bill;
-      resultArea.append(fieldTable("Bill details", [
+      resultArea.append(fieldTable("Bill details", "text", [
         ["Bill month", bill.bill_month],
         ["Issue date", bill.issue_date],
         ["Due date", bill.due_date],
@@ -185,13 +198,16 @@
         "Meter",
         ["Register", "Previous reading", "Current reading", "Units (kWh)", "MDI (kW)"],
         bill.meter_rows,
-        function (row) { return [row.register_name, row.previous_reading, row.current_reading, row.units_kwh, row.mdi_kw]; }
+        function (row) { return [row.register_name, row.previous_reading, row.current_reading, row.units_kwh, row.mdi_kw]; },
+        ["text", "text", "text", "text", "dash"]
       ));
+      // Rates (e.g. 0.5194) are shown as printed: only the Amount column is money.
       resultArea.append(listTable(
         "Charges",
         ["Charge", "Units", "Rate (Rs)", "Amount (Rs)"],
         bill.charge_rows,
         function (row) { return [row.label, row.units, row.rate, row.amount]; },
+        ["text", "dash", "dash", "money"],
         ["Electricity charges (total)", bill.electricity_charges]
       ));
       resultArea.append(listTable(
@@ -199,9 +215,10 @@
         ["Tax or duty", "Units", "Rate", "Amount (Rs)"],
         bill.tax_rows,
         function (row) { return [row.label, row.units, row.rate, row.amount]; },
+        ["text", "dash", "dash", "money"],
         ["Taxes and duties (total)", bill.taxes_and_duties]
       ));
-      resultArea.append(fieldTable("Totals (Rs)", [
+      resultArea.append(fieldTable("Totals (Rs)", "money", [
         ["Electricity charges for current month", bill.current_month_total],
         ["Opening balance", bill.opening_balance],
         ["Payments / adjustment", bill.payments_adjustment],
@@ -218,7 +235,8 @@
         "Usage history (oldest first)",
         ["Month", "Units"],
         bill.usage_history,
-        function (row) { return [row.month, row.units]; }
+        function (row) { return [row.month, row.units]; },
+        ["text", "text"]
       ));
     }
 
@@ -235,10 +253,26 @@
       return element;
     }
 
-    function addCell(tableRow, tag, value) {
-      // A missing value (null) is said in words, so it is not mistaken for 0.
+    // 12020.24 -> "12,020.24", 350 -> "350.00", -47.25 -> "-47.25", 0 -> "0.00".
+    // Anything that is not a number is shown as it came.
+    function formatMoney(value) {
+      return typeof value === "number" ? MONEY.format(value) : String(value);
+    }
+
+    // How a cell shows its value ("style"):
+    //   "text"  - as it came; missing -> "Not found on the bill"
+    //   "dash"  - as it came; missing -> "–" (Units, Rate, MDI)
+    //   "money" - formatMoney; missing -> "Not found on the bill", never 0.00
+    function addCell(tableRow, tag, value, style) {
+      // A missing value (null) is never shown as 0, so it is not mistaken for one.
       const missing = value === null || value === undefined || value === "";
-      const cell = make(tag, missing ? NOT_FOUND : String(value), missing ? "missing" : "");
+      let text;
+      if (missing) {
+        text = style === "dash" ? DASH : NOT_FOUND;
+      } else {
+        text = style === "money" ? formatMoney(value) : String(value);
+      }
+      const cell = make(tag, text, missing ? "missing" : "");
       tableRow.append(cell);
       return cell;
     }
@@ -251,8 +285,8 @@
       return { box: box, table: table };
     }
 
-    // Two columns: a label and its value.
-    function fieldTable(caption, pairs) {
+    // Two columns: a label and its value. style applies to every value.
+    function fieldTable(caption, style, pairs) {
       const built = boxedTable(caption);
       const body = make("tbody");
       pairs.forEach(function (pair) {
@@ -260,7 +294,7 @@
         const label = make("th", pair[0]);
         label.scope = "row";
         tableRow.append(label);
-        addCell(tableRow, "td", pair[1]);
+        addCell(tableRow, "td", pair[1], style);
         body.append(tableRow);
       });
       built.table.append(body);
@@ -268,8 +302,9 @@
     }
 
     // One row per item of a list (meter rows, charge rows, months).
-    // totalRow, if given, is [label, amount] shown as the last row.
-    function listTable(caption, headers, items, cellsOf, totalRow) {
+    // styles gives one style per column. totalRow, if given, is [label, amount]
+    // shown as the last row, always as money.
+    function listTable(caption, headers, items, cellsOf, styles, totalRow) {
       const built = boxedTable(caption);
       const head = make("thead");
       const headRow = make("tr");
@@ -284,12 +319,12 @@
       const body = make("tbody");
       if (!items || items.length === 0) {
         const tableRow = make("tr");
-        addCell(tableRow, "td", null).colSpan = headers.length;
+        addCell(tableRow, "td", null, "text").colSpan = headers.length;
         body.append(tableRow);
       } else {
         items.forEach(function (item) {
           const tableRow = make("tr");
-          cellsOf(item).forEach(function (value) { addCell(tableRow, "td", value); });
+          cellsOf(item).forEach(function (value, column) { addCell(tableRow, "td", value, styles[column]); });
           body.append(tableRow);
         });
       }
@@ -299,7 +334,7 @@
         label.scope = "row";
         label.colSpan = headers.length - 1;
         tableRow.append(label);
-        addCell(tableRow, "td", totalRow[1]);
+        addCell(tableRow, "td", totalRow[1], "money");
         body.append(tableRow);
       }
       built.table.append(body);
