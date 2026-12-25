@@ -6,10 +6,8 @@ check inside that function alone would come too late.
 from dataclasses import dataclass
 
 from app.core.errors import error_response
-
-UPLOAD_PATH = "/api/v1/bills/upload"
-EXTRACT_PATH = "/api/v1/bills/extract"
-CHECK_PATH = "/api/v1/bills/check"
+# The paths live in paths.py; other modules may also import them from here.
+from app.core.paths import CHECK_PATH, EXTRACT_PATH, UPLOAD_PATH
 
 # Content-Length counts the whole request: the file plus the multipart
 # boundaries and part headers around it. This is the room left for those.
