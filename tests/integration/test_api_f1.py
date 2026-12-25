@@ -13,10 +13,11 @@ from starlette.formparsers import MultiPartParser
 
 from app.core.config import Settings
 from app.core.limits import (
+    CHECK_PATH,
     EXTRACT_PATH,
     MULTIPART_OVERHEAD_BYTES,
     UPLOAD_PATH,
-    UploadSizeLimitMiddleware,
+    RequestSizeLimitMiddleware,
 )
 from app.main import create_app
 from app.services import upload
@@ -162,14 +163,14 @@ def run_gate_alone(path, headers):
     async def record_reply(message):
         sent_messages.append(message)
 
-    middleware = UploadSizeLimitMiddleware(app_must_not_run, MAX_BYTES)
+    middleware = RequestSizeLimitMiddleware(app_must_not_run, MAX_BYTES)
     scope = {"type": "http", "method": "POST", "path": path, "headers": headers}
     asyncio.run(middleware(scope, body_must_not_be_read, record_reply))
     return sent_messages
 
 
-# Both paths are written out (not read from GUARDED_PATHS), so removing one
-# from the gate makes this test fail.
+# The paths are written out (not read from size_rules), so removing one from
+# the gate makes these tests fail.
 @pytest.mark.parametrize("path", [UPLOAD_PATH, EXTRACT_PATH], ids=["upload", "extract"])
 def test_oversized_content_length_returns_413_without_reading_body(path):
     too_big = str(MAX_BYTES + 65_536 + 1).encode()
@@ -181,12 +182,44 @@ def test_oversized_content_length_returns_413_without_reading_body(path):
     assert b"The limit is 4 MB." in sent_messages[1]["body"]
 
 
-@pytest.mark.parametrize("path", [UPLOAD_PATH, EXTRACT_PATH], ids=["upload", "extract"])
+@pytest.mark.parametrize(
+    "path", [UPLOAD_PATH, EXTRACT_PATH, CHECK_PATH], ids=["upload", "extract", "check"]
+)
 def test_missing_content_length_is_refused_by_the_gate_alone(path):
     sent_messages = run_gate_alone(path, [])
 
     assert sent_messages[0]["status"] == 411
     assert b'"length_required"' in sent_messages[1]["body"]
+
+
+def test_check_request_over_64_kb_returns_413_without_reading_body():
+    sent_messages = run_gate_alone(CHECK_PATH, [(b"content-length", b"65537")])
+
+    assert sent_messages[0]["status"] == 413
+    body = sent_messages[1]["body"]
+    assert b'"request_too_large"' in body
+    assert b"The limit is 64 KB." in body
+    assert b"file" not in body.lower()  # no file is sent to /check
+
+
+def test_check_request_of_exactly_64_kb_passes_the_gate():
+    reached = []
+
+    async def app(scope, receive, send):
+        reached.append(scope["path"])
+
+    middleware = RequestSizeLimitMiddleware(app, MAX_BYTES)
+    scope = {"type": "http", "method": "POST", "path": CHECK_PATH,
+             "headers": [(b"content-length", b"65536")]}
+    asyncio.run(middleware(scope, None, None))
+
+    assert reached == [CHECK_PATH]
+
+
+def test_check_411_does_not_talk_about_an_upload():
+    body = run_gate_alone(CHECK_PATH, [])[1]["body"]
+
+    assert b"upload" not in body.lower()
 
 
 def test_gate_lets_other_paths_through_untouched():
@@ -196,7 +229,7 @@ def test_gate_lets_other_paths_through_untouched():
     async def app(scope, receive, send):
         reached.append(scope["path"])
 
-    middleware = UploadSizeLimitMiddleware(app, MAX_BYTES)
+    middleware = RequestSizeLimitMiddleware(app, MAX_BYTES)
     scope = {"type": "http", "method": "GET", "path": "/health", "headers": []}
     asyncio.run(middleware(scope, None, None))
 

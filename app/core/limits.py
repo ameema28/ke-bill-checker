@@ -1,19 +1,23 @@
-"""Refuses too-large uploads before any of the body is read (ADR-013).
+"""Refuses too-large requests before any of the body is read (ADR-013, ADR-019).
 
-Starlette reads the whole body before our upload function runs, so a size
+Starlette reads the whole body before our route function runs, so a size
 check inside that function alone would come too late.
 """
+from dataclasses import dataclass
+
 from app.core.errors import error_response
 
 UPLOAD_PATH = "/api/v1/bills/upload"
 EXTRACT_PATH = "/api/v1/bills/extract"
-# Every route that receives a bill file. A new one must be added here, or a
-# huge body would be read before anything refuses it.
-GUARDED_PATHS = frozenset({UPLOAD_PATH, EXTRACT_PATH})
+CHECK_PATH = "/api/v1/bills/check"
 
 # Content-Length counts the whole request: the file plus the multipart
 # boundaries and part headers around it. This is the room left for those.
 MULTIPART_OVERHEAD_BYTES = 65_536
+
+# A corrected bill as JSON is about 3 KB; 64 KB leaves room for many extra
+# rows but stops anyone from sending megabytes of JSON to be parsed.
+CHECK_MAX_BYTES = 65_536
 
 
 def megabytes(size_bytes: int) -> str:
@@ -35,7 +39,40 @@ def too_large_message(max_upload_bytes: int) -> str:
     return f"The file is too large. The limit is {megabytes(max_upload_bytes)} MB."
 
 
-class UploadSizeLimitMiddleware:
+@dataclass(frozen=True)
+class SizeRule:
+    """The size limit of one path and the sentences used when it is broken."""
+
+    max_request_bytes: int
+    too_large_code: str
+    too_large_message: str
+    length_required_message: str
+
+
+def size_rules(max_upload_bytes: int) -> dict[str, SizeRule]:
+    """The limit for every path that receives a body.
+
+    A new route with a body must be added here, or a huge body would be read
+    before anything refuses it.
+    Example: size_rules(4_194_304)[CHECK_PATH].max_request_bytes -> 65536
+    """
+    bill_file = SizeRule(
+        max_request_bytes=max_upload_bytes + MULTIPART_OVERHEAD_BYTES,
+        too_large_code="file_too_large",
+        too_large_message=too_large_message(max_upload_bytes),
+        length_required_message="The upload must state its size (Content-Length).",
+    )
+    # The check request carries no file, so its sentences do not mention one.
+    corrected_bill = SizeRule(
+        max_request_bytes=CHECK_MAX_BYTES,
+        too_large_code="request_too_large",
+        too_large_message=f"The request is too large. The limit is {CHECK_MAX_BYTES // 1024} KB.",
+        length_required_message="The request must state its size (Content-Length).",
+    )
+    return {UPLOAD_PATH: bill_file, EXTRACT_PATH: bill_file, CHECK_PATH: corrected_bill}
+
+
+class RequestSizeLimitMiddleware:
     """Plain ASGI middleware. It looks only at headers and never calls `receive`.
 
     (BaseHTTPMiddleware is avoided: plain ASGI makes it obvious that the body
@@ -44,19 +81,17 @@ class UploadSizeLimitMiddleware:
 
     def __init__(self, app, max_upload_bytes: int):
         self.app = app
-        self.max_upload_bytes = max_upload_bytes
+        self.rules = size_rules(max_upload_bytes)
 
     async def __call__(self, scope, receive, send):
-        is_upload = (
-            scope["type"] == "http"
-            and scope["method"] == "POST"
-            and scope["path"] in GUARDED_PATHS
-        )
-        if not is_upload:
+        rule = None
+        if scope["type"] == "http" and scope["method"] == "POST":
+            rule = self.rules.get(scope["path"])
+        if rule is None:
             await self.app(scope, receive, send)
             return
 
-        rejection = reject_oversized_upload(scope, self.max_upload_bytes)
+        rejection = reject_oversized_request(scope, rule)
         if rejection is not None:
             await rejection(scope, receive, send)
             return
@@ -64,20 +99,15 @@ class UploadSizeLimitMiddleware:
         await self.app(scope, receive, send)
 
 
-def reject_oversized_upload(scope, max_upload_bytes: int):
+def reject_oversized_request(scope, rule: SizeRule):
     """Return an error reply if the declared size is missing or too big, else None."""
-    max_request_bytes = max_upload_bytes + MULTIPART_OVERHEAD_BYTES
     # ASGI gives header names and values as lower-case bytes.
     headers = dict(scope["headers"])
     content_length = headers.get(b"content-length", b"")
 
     # Without a number we cannot know the size in advance, so we ask for one.
     if not content_length.isdigit():
-        return error_response(
-            "length_required", "The upload must state its size (Content-Length).", 411
-        )
-    if int(content_length) > max_request_bytes:
-        return error_response(
-            "file_too_large", too_large_message(max_upload_bytes), 413
-        )
+        return error_response("length_required", rule.length_required_message, 411)
+    if int(content_length) > rule.max_request_bytes:
+        return error_response(rule.too_large_code, rule.too_large_message, 413)
     return None

@@ -9,7 +9,7 @@ from starlette.formparsers import MultiPartParser
 from app.api import bills, health, pages
 from app.core.config import Settings
 from app.core.errors import register_error_handlers
-from app.core.limits import MULTIPART_OVERHEAD_BYTES, UploadSizeLimitMiddleware
+from app.core.limits import MULTIPART_OVERHEAD_BYTES, RequestSizeLimitMiddleware
 from app.core.logging import RequestLogMiddleware, configure_logging
 
 
@@ -38,7 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # The middleware added last runs first. Logging goes last so that it also
     # records the requests that the size limit refuses.
     app.add_middleware(
-        UploadSizeLimitMiddleware, max_upload_bytes=settings.MAX_UPLOAD_BYTES
+        RequestSizeLimitMiddleware, max_upload_bytes=settings.MAX_UPLOAD_BYTES
     )
     app.add_middleware(RequestLogMiddleware)
 
