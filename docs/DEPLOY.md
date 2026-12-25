@@ -187,6 +187,33 @@ Run on the live link after the going-live steps in section 4a.
 
 All live checks together made 3 reads, $0.013679 in total (from `request_log`).
 
+**Correction form and checks (from 0.5.0).** F3 needs no new variable and no migration: merge to `main`,
+wait for the deployment, then run these once. Checks 17 and 19 each make **one** paid read; checking
+itself is free (no AI call, no `request_log` row).
+
+| # | Check | Expected |
+|---|---|---|
+| 17 | On the page, read `dev-01.png`, then press **Check my bill** without changing anything | the form appears; the report says "Result: OK", every check "OK", no "Worth checking" |
+| 18 | Change the current meter reading by +10. Then press **Check my bill** again | the old report disappears with "You changed a number. Check again."; the new report shows A1 "Worth checking" first; the request log has **no** new row (the count from check 17 is unchanged) |
+| 19 | Read `dev-07.png` and press **Check my bill** | A4 "Worth checking" first: "Charge rows add up to Electricity Charges" differs by 250.00 |
+| 20 | Checks 17–18 on a phone (about 375 px wide) | no sideways page scroll; the boxes are readable and tappable; after **Check my bill** the screen moves to the report heading |
+| 21 | Vercel → **Logs** after checks 17–19 | each `extraction_call ...` line and each `request_id=...` line appears **once** (it appeared twice in 0.4.0, check 15). The tests cannot prove this, because the second handler was Vercel's own. `/api/v1/bills/check` lines show only path, status and time; search for `9975.09` and `Variable Upto` finds nothing |
+
+### Correction form check results (0.5.0)
+
+| # | Check | Result |
+|---|---|---|
+| 17 | dev-01, no changes | not yet run |
+| 18 | reading +10, check again | not yet run |
+| 19 | dev-07 | not yet run |
+| 20 | Phone | not yet run |
+| 21 | Each log line once | not yet run |
+
+Before the merge, the page was run by hand in headless Chrome at 375 px against the app on this PC with the
+fake AI from the tests (not the live link). All steps above behaved as expected, plus: editing during a slow
+check drops the old reply, Enter in a box runs the check and removes no row, and "12a", "1e5" and "NaN" are
+refused by the box.
+
 ## 6. Database migrations (from M2)
 
 Migrations run **from your laptop**, never when the app starts. On Vercel they would run again on every

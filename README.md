@@ -21,22 +21,35 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
 |---|---|---|
 | F1 | Web app, health check, upload checks, Docker, CI, deployment | deployed (24 Dec 2026) |
 | F2 | AI reads the numbers (Gemini, with Claude as fallback), cost log and daily cap | live (25 Dec 2026, version 0.4.0) |
-| F3 | Correction form, arithmetic checks, polite refusals | planned |
+| F3 | Correction form, arithmetic checks, polite refusals | built (25 Dec 2026, version 0.5.0); live after the merge |
 | F4 | Official rate checks, expected vs charged, report | planned |
 | F5 | Complaint draft | planned |
 
 ## What works today
 
 - A page where you upload a JPEG, PNG or PDF of your bill (up to 4 MB) and press **Read my bill**. An AI
-  service reads the billing figures, and the page shows them in read-only tables: bill details, meter,
-  charges, taxes, totals and usage history. A blank MDI, Units or Rate cell shows a dash (–); any other
-  value the AI could not find shows as "Not found on the bill". Amounts, subtotals and totals are shown
-  with commas and 2 decimals (12,020.24); rates, units and readings are shown as printed.
-  The page says which AI read the bill and asks you to compare the numbers with your bill. Nothing is
-  checked yet: that comes with F3 and F4.
-- `POST /api/v1/bills/extract` does the same for programs. It replies
+  service reads the billing figures, and the page shows them in a **form you can correct**: bill details,
+  meter rows, charge and tax rows (rows can be added and removed), totals, and the usage history (folded
+  away). A box the AI could not fill stays empty, never 0. Amounts show 2 decimals (12020.24, no commas
+  inside a box); rates show at least 2 and up to 4 decimals (33.10, 0.5194), so no printed digit is lost;
+  units and readings show as read. You may type commas and spaces ("12,020.24"); text that is not a number
+  gets a message next to its box and nothing is sent.
+- **Check my bill** sends the corrected figures to our server, which runs the arithmetic checks A1–A5, M1
+  and M2 in plain Python (no AI call, nothing saved) and shows a report under the form: warnings first, in
+  words as well as colour (OK / Worth checking / Can't check), with the numbers on the bill and our sum.
+  "Worth checking" always says that a number may have been misread and asks you to compare it with your
+  bill first. Change any number and the old report disappears; checking again needs no new upload.
+- Time-of-use bills and bills for more than one month still get the form, so a misread value can be
+  fixed; the check then explains politely that they aren't supported yet. Another company's bill, or a
+  file that is not a bill, is refused straight after the read.
+- `POST /api/v1/bills/extract` reads a bill for programs. It replies
   `{"document_type": "ke_bill" | "other_bill" | "not_a_bill", "bill": {...} or null, "read_by": "gemini" | "claude"}`.
   `bill` is null for another company's bill or a file that is not a bill.
+- `POST /api/v1/bills/check` takes `{"document_type", "bill"}` (the same shape) as JSON and replies
+  `{"status": "report", "overall": "ok" | "worth_checking" | "incomplete", "summary", "checks": [...]}` or
+  `{"status": "refused", "reason": "not_a_bill" | "not_ke" | "tou" | "multi_month", "message"}`. Each check
+  has an id, title, status, sentence and parts (label, status, printed, expected, difference). A missing
+  number is never treated as 0, and a bill is never called "ok" if a check could not run.
 - Every request to the AI is logged (time, service, model, outcome, time taken, tokens, cost) and counted
   against a daily cost cap and a per-minute limit (see below).
 - `POST /api/v1/bills/upload` (from F1) still checks size and type only, with no AI call.
@@ -49,9 +62,9 @@ The file type is decided by the file's first bytes, not by its name. Errors alwa
 |---|---|
 | 400 | the file is empty |
 | 411 | the request does not state its size |
-| 413 | the file is larger than 4 MB |
+| 413 | the file is larger than 4 MB; or a check request is larger than 64 KB |
 | 415 | not a JPEG, PNG or PDF |
-| 422 | no file was sent; or a PDF with more than 3 pages, or one that cannot be opened (no AI call is made) |
+| 422 | no file was sent; or a PDF with more than 3 pages, or one that cannot be opened (no AI call is made); or a check request with a wrong, unknown or unusable value (NaN, infinite, beyond ±1,000,000,000). The message names the field ("Charges, row 2: rate") but never repeats what was sent |
 | 429 | today's cost cap is reached, or too many reads in the last minute (with a `Retry-After` header) |
 | 503 | no AI service could read the bill, or the usage log (database) cannot be reached, so the cap cannot be checked and no AI call is made |
 | 500 | a bug on our side (no internal details are shown) |
@@ -71,6 +84,11 @@ This is the text the page shows (from [docs/LEGAL_TEXT.md](docs/LEGAL_TEXT.md)):
 - We keep a small technical log (time, which AI service, how long it took, cost, success/failure). It never
   contains numbers or text from your bill.
 - Please don't upload anyone else's bill without their permission.
+
+Above the correction form the page also says:
+
+- Your corrections are sent to our server for the checks and are not saved.
+- Rates are not compared with the official tariff yet.
 
 **The AI services' data policies** (what they do with the file we send):
 
@@ -166,17 +184,19 @@ python -m pytest -v
 
 The tests make no network calls and no real AI call: the AI services are replaced by scripted fakes. The
 tests in `tests/postgres` need a local throwaway Postgres (`TEST_DATABASE_URL`). Without one they skip;
-in CI they run against a `postgres:18` service, the same major version as Neon.
+in CI they run against a `postgres:18` service, the same major version as Neon. The page's number and
+month helpers are run with Node (`tests/integration/test_page_f3.py`); without Node they skip on a PC,
+and in CI (`NODE_TESTS_REQUIRED=1`) a missing Node is a failure.
 
 ## Project structure
 
 ```
 app/            the application
-  api/          routes: pages, health, upload, extract
-  core/         settings, errors, upload size limit, request log line, database connection
-  models/       reply shapes (api.py) and database tables (db.py: request_log)
-  services/     upload rules, extraction chain, AI adapters, prices, request log and limits
-  templates/    the HTML page
+  api/          routes: pages, health, upload, extract, check
+  core/         settings, errors, request size limits, route paths, request log line, database connection
+  models/       request and reply shapes (api.py) and database tables (db.py: request_log)
+  services/     upload rules, extraction chain, AI adapters, prices, request log and limits, checks
+  templates/    the HTML page (correction form and report)
   schemas.py    the bill fields the AI extracts (no personal fields)
 migrations/     database changes (Alembic), run by hand, never by the app
 tests/          unit, integration and Postgres tests
@@ -205,8 +225,14 @@ python tools/make_bill_images.py --split all --out eval/images
 
 ## Known limitations
 
-- The AI can misread a number. Accuracy has not been measured yet (M5). There is no correction form and no
-  check of the figures yet (F3, F4).
+- The AI can misread a number. Accuracy has not been measured yet (M5). The form lets you correct it; the
+  checks only see the numbers in the form.
+- Only the arithmetic is checked. **Rates are not compared with the official tariff yet** (F4), so a bill
+  can add up and still use a wrong rate.
+- The amount payable is compared with the month's total only when the earlier dues are within ±Rs 1
+  (small dues like −0.45 are common because people pay whole rupees). With larger dues that part says
+  "Can't check", because we have not confirmed how earlier dues are added, and the result is "incomplete".
+- The checks allow a difference of up to Rs 1 (or 1 unit), because KE rounds lines and some totals.
 - The whole file goes to the AI service, including any personal details printed on it. Only blacking them
   out before uploading stops that.
 - The cost cap and the per-minute limit are shared by everyone: one person can use up the day. A limit per

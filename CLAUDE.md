@@ -68,8 +68,11 @@ fields, one read, not an accuracy figure); 7-9 from M1 are still unmeasured. Pos
 tests/postgres skip on Amy's PC (Windows Application Control blocks the psycopg DLL) and run in CI
 against postgres:18. Still open: is the Gemini key paid or free tier (privacy, ADR-018)?
 No accuracy figure until the M5 evaluation.
-M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) is in progress on
-feat/m3-checks: slice 1 (API + checks), then slice 2 (the page).
+M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) is built on feat/m3-checks,
+version 0.5.0, not yet merged or live: slice 1 (POST /api/v1/bills/check, pure checks in
+app/services/checks.py, size gate 64 KB, plain 422 messages) approved; slice 2 (editable form and
+report on the page, Node tests of the page helpers with NODE_TESTS_REQUIRED=1 in CI) awaiting review.
+Next: merge, live checks 17-21 (docs/DEPLOY.md section 5), then F4 (R1-R2, tariff file).
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
