@@ -238,6 +238,7 @@
     const WAITING = "Reading your bill... this can take up to a minute.";
     const CHECKING = "Checking...";
     const STALE = "You changed a number. Check again.";
+    const PREVIOUS_FORM = "The form below is still your previous bill.";
     const AI_NAMES = { gemini: "Google Gemini", claude: "Anthropic Claude" };
 
     // Each box of the form: [field name, label, kind]. The same lists build
@@ -321,6 +322,9 @@
     // reply is shown only if the number is still the one it was sent with;
     // otherwise it belongs to numbers that are no longer in the form.
     let formVersion = 0;
+    // Goes up when a new read starts. A check sent before it belongs to the
+    // form of the earlier bill, so its reply is dropped (see sendCheck).
+    let readGeneration = 0;
     // A unique number for each new row, so box ids never repeat after a remove.
     let rowCounter = 0;
     // A reading is a paid AI call; a second click must not start another.
@@ -338,18 +342,30 @@
       }
       reading = true;
       readButton.disabled = true;
+      // Remembered so that a read that builds no new form can give the
+      // person's corrected form back instead of hiding it for good.
+      const hadForm = !correction.hidden;
       // The form will hold another bill: a check still running is now old.
-      formVersion += 1;
+      readGeneration += 1;
       correction.hidden = true;
       statusLine.textContent = WAITING;
+      let newForm = false;
       try {
-        await readBill();
+        newForm = await readBill();
       } finally {
         reading = false;
         readButton.disabled = false;
+        if (!newForm && hadForm) {
+          // Every case without a new form: no connection, a platform or
+          // server error, another company's bill, not a bill. The figures
+          // already typed are kept, and the message says whose they are.
+          correction.hidden = false;
+          statusLine.textContent = statusLine.textContent + " " + PREVIOUS_FORM;
+        }
       }
     });
 
+    // True only when a new correction form was built from the reply.
     async function readBill() {
       let response;
       try {
@@ -358,7 +374,7 @@
         // No reply at all: the connection dropped, which can happen when a
         // very large file is refused before it has finished arriving.
         statusLine.textContent = "The upload did not go through. Check your connection and that the file is under " + maxUploadMb + " MB.";
-        return;
+        return false;
       }
 
       let reply;
@@ -369,14 +385,14 @@
         // from our app: Vercel answers a body over its own limit with 413,
         // and a request that ran too long with 504.
         statusLine.textContent = messageForPlatformReply(response.status);
-        return;
+        return false;
       }
 
       if (!response.ok) {
         statusLine.textContent = messageForError(response.status, reply);
-        return;
+        return false;
       }
-      showReading(reply);
+      return showReading(reply);
     }
 
     function messageForPlatformReply(status) {
@@ -408,11 +424,11 @@
     function showReading(reply) {
       if (reply.document_type === "other_bill") {
         statusLine.textContent = "This looks like another company's bill. This checker only reads K-Electric residential bills.";
-        return;
+        return false;
       }
       if (reply.document_type === "not_a_bill" || !reply.bill) {
         statusLine.textContent = "This doesn't look like an electricity bill. Please upload a photo or PDF of your K-Electric bill.";
-        return;
+        return false;
       }
       // Time-of-use and multi-month bills get the form too: a misread value
       // can be corrected, and the refusal comes after "Check my bill".
@@ -420,6 +436,7 @@
       readBy.textContent = "Read by: " + (AI_NAMES[reply.read_by] || reply.read_by);
       buildForm(reply.bill);
       correction.hidden = false;
+      return true;
     }
 
     // --- building the form ---
@@ -700,14 +717,14 @@
       hideReport();
       checkMessage.textContent = CHECKING;
       try {
-        await sendCheck(bill, formVersion);
+        await sendCheck(bill, formVersion, readGeneration);
       } finally {
         checking = false;
         checkButton.disabled = false;
       }
     });
 
-    async function sendCheck(bill, sentVersion) {
+    async function sendCheck(bill, sentVersion, sentGeneration) {
       let response;
       let reply = null;
       try {
@@ -719,6 +736,13 @@
         reply = await response.json();
       } catch (error) {
         reply = null;
+      }
+      if (sentGeneration !== readGeneration) {
+        // A new bill was read (or is being read) since this check was sent:
+        // the reply belongs to the earlier form. Dropped without a word, so
+        // no old "You changed a number" lands on the new form.
+        checkMessage.textContent = "";
+        return;
       }
       if (sentVersion !== formVersion) {
         // The numbers changed while we waited: this answer is about old numbers.
