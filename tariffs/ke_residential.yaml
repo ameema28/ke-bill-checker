@@ -1,0 +1,41 @@
+# K-Electric residential tariff (A-1, non time-of-use, sanctioned load below 5 kW).
+#
+# The ONLY place where rates live (ADR-020). The app reads this file with
+# yaml.safe_load and validates it with a strict Pydantic model when it starts
+# (app/services/tariff.py); a mistake here stops the app, and a test loads
+# this file, so CI catches it first.
+#
+# Every number below was compared with the official PDF by Amy on 25 Dec 2026
+# (see tariffs/SOURCES.md). Never edit a version that is in use: a new SRO gets
+# a NEW version below, with its own bill months and source.
+#
+# Bill months (first_bill_month, last_bill_month, both included):
+# - Apr-26: the SRO is notified "immediately" on 12 Feb 2026, and page 1 gives
+#   no other date. A March bill can include days before 12 Feb (old rates), so
+#   checks start with the April bill.
+# - Dec-26: news reports say the tariff runs to the end of December 2026. Jan-27
+#   bills are not checked until someone confirms the rules from an official source.
+
+- id: SRO-279-2026-AnnexC
+  source_title: "S.R.O. 279(I)/2026, Annex-C (Government of Pakistan, Ministry of Energy, 12 Feb 2026)"
+  source_url: "https://nepra.org.pk/tariff/Tariff/Notifications/2026/02%20Feb/S.R.O.%20279(1)2026%20dated%2012-02-2026.pdf"
+  source_pages: "1 (notification), 15 (slab benefit notes), 20 (rates), 21 (fixed charge note)"
+  effective_from: 2026-02-12
+  first_bill_month: "Apr-26"
+  last_bill_month: "Dec-26"
+  rules_as_of: 2026-12-25
+  verified_on: 2026-12-25
+  sanctioned_load_below_kw: 5
+  lifeline_rates: [3.95, 7.74]       # only to recognise a lifeline bill, never to check it
+  protected:                          # benefit of one previous slab
+    - {upto: 100, rate: 10.54, fixed_per_kw: 200}
+    - {upto: 200, rate: 13.01, fixed_per_kw: 300}
+  unprotected:                        # all units at the rate of the month's slab
+    - {upto: 100, rate: 22.44, fixed_per_kw: 275}
+    - {upto: 200, rate: 28.91, fixed_per_kw: 300}
+    - {upto: 300, rate: 33.10, fixed_per_kw: 350}
+    - {upto: 400, rate: 36.46, fixed_per_kw: 400}
+    - {upto: 500, rate: 38.95, fixed_per_kw: 500}
+    - {upto: 600, rate: 40.22, fixed_per_kw: 675}
+    - {upto: 700, rate: 41.85, fixed_per_kw: 675}
+    - {upto: null, rate: 47.20, fixed_per_kw: 675}
