@@ -27,7 +27,7 @@ Format: "As a <who>, I want <what>, so that <why>." AC = testable Given/When/The
 | 14 | The page shows "not affiliated with K-Electric" exactly once and "not financial or legal advice"; the privacy bullets describe only the test version; no report-footer disclaimer. **Since F2 (25 Dec 2026) the privacy bullets are the F2 text instead (F2 AC13)**; the rest still holds | integration |
 | 15 | README: honest status, live link and CI badge, privacy, run steps, limitations, no invented numbers | review |
 
-## F2 Extraction — FINAL (24 Dec 2026; decisions in ADR-018) — built 25 Dec 2026 (slices A–C); live checks pending (docs/DEPLOY.md 4a, 5)
+## F2 Extraction — FINAL (24 Dec 2026; decisions in ADR-018) — built 25 Dec 2026 (slices A–C); live 25 Dec 2026 as 0.4.0 (results: docs/DEPLOY.md section 5)
 Route and page: `app/api/bills.py`, `app/templates/index.html`. Integration tests: `tests/integration/test_api_extract.py`, `tests/integration/test_page_f2.py`.
 **US-2.1** As a KE customer, I want the app to read the numbers from my bill, so I don't have to type them.
 **US-2.2** As the owner of a paid AI key on a public link, I want every call logged with its cost and a daily limit, so nobody can drain the key.

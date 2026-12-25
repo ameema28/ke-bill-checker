@@ -20,7 +20,7 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
 | Feature | What it adds | Status |
 |---|---|---|
 | F1 | Web app, health check, upload checks, Docker, CI, deployment | deployed (24 Dec 2026) |
-| F2 | AI reads the numbers (Gemini, with Claude as fallback), cost log and daily cap | built (25 Dec 2026); live after the steps in [docs/DEPLOY.md](docs/DEPLOY.md) section 4 |
+| F2 | AI reads the numbers (Gemini, with Claude as fallback), cost log and daily cap | live (25 Dec 2026, version 0.4.0) |
 | F3 | Correction form, arithmetic checks, polite refusals | planned |
 | F4 | Official rate checks, expected vs charged, report | planned |
 | F5 | Complaint draft | planned |

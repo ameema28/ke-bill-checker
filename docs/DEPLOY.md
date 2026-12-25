@@ -171,19 +171,21 @@ FUNCTION_PAYLOAD_TOO_LARGE
 Files between 4 MB and 4.5 MB reach our gate and get our JSON 413 (check 5). The page copes with both
 (`app/templates/index.html` shows "The file is too large" when a 413 reply is not JSON).
 
-### Extraction check results (0.4.0)
+### Extraction check results (0.4.0, 25 Dec 2026)
 
-Not yet run: F2 goes live with the steps in section 4a.
+Run on the live link after the going-live steps in section 4a.
 
 | # | Check | Result |
 |---|---|---|
-| 10 | Read `dev-01.png` through the API | not yet measured |
-| 11 | 4-page PDF | not yet measured |
-| 12 | Fake `.jpg` on `/extract` | not yet measured |
-| 13 | Double click on the page | not yet measured |
-| 14 | Phone | not yet measured |
-| 15 | Vercel logs after a read | not yet measured |
-| 16 | Time for one read | not yet measured |
+| 10 | Read `dev-01.png` through the API | 200, `ke_bill`, read by gemini. 99 of 99 scored fields match (7 are blank on the bill), nothing invented. One read of a clean synthetic image, not blind; not an accuracy figure |
+| 11 | 4-page PDF | 422 `too_many_pages`, no new row |
+| 12 | Fake `.jpg` | 415 `unsupported_type`, no new row |
+| 13 | Double click on the page | tables shown, one new row |
+| 14 | Phone | readable; the Meter table scrolls sideways inside its box |
+| 15 | Vercel logs | `extraction_call ... outcome=ok` lines; searches for `Sep-26`, `12020.24` and `dev-01` found nothing. Each line appears twice (fixed in the next commit); request_log has one row per call |
+| 16 | Time for one read | 10.6 s in total |
+
+All live checks together made 3 reads, $0.013679 in total (from `request_log`).
 
 ## 6. Database migrations (from M2)
 
