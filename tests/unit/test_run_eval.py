@@ -242,6 +242,13 @@ def test_a_full_run_is_saved_and_scored(paths, capsys):
     assert (paths.results / "dev-run1.md").is_file()
 
 
+def test_the_first_run_makes_the_results_folder(paths):
+    paths.results.rmdir()
+
+    assert World(paths, replies(*DEV_REPLIES)).read() == 0
+    assert (paths.results / "dev-run1.md").is_file()
+
+
 def test_no_key_reaches_the_file_or_the_screen(paths, capsys):
     world = World(paths, replies(*DEV_REPLIES))
     world.read()
@@ -575,6 +582,122 @@ def test_score_needs_no_key_and_no_ai_service(paths):
     assert world.chain_loads == 0 and world.questions == []
 
 
+# --- held-out mode (AC13), only with the made-up ho-91 to ho-93 ---
+
+SENTENCE = "run held-out once"
+HO_REPLIES = [json.dumps(perfect_reading(CASES[5])), RECEIPT, RECEIPT]
+
+
+class HeldOutWorld(World):
+    """A World where every held-out guard is satisfied, unless a test changes one."""
+
+    def __init__(self, paths, gemini=(), answers=(SENTENCE,), **changes):
+        super().__init__(paths, gemini, answers=answers, **{"tags": ("eval-v1",), **changes})
+
+    @property
+    def out(self):
+        return self.paths.results / "heldout-v1.json"
+
+    def read(self, *extra, tag="eval-v1", out=None):
+        return super().read(*(["--tag", tag] if tag else []), *extra, split="heldout", out=out)
+
+
+def assert_refused(world, capsys, text, *extra, **options):
+    before = sorted(world.paths.results.iterdir())
+    assert world.read(*extra, **options) == 2
+    assert text in capsys.readouterr().out
+    assert world.gemini.calls == 0 and world.chain_loads == 0
+    assert sorted(world.paths.results.iterdir()) == before
+
+
+def test_the_held_out_run(paths, capsys):
+    world = HeldOutWorld(paths, replies(*HO_REPLIES))
+
+    assert world.read() == 0
+
+    assert world.statuses() == [("ho-91", "read"), ("ho-92", "read"), ("ho-93", "read")]
+    assert SENTENCE in world.questions[0]
+    assert "Held-out set: read once at tag eval-v1." in capsys.readouterr().out
+    assert (paths.results / "heldout-v1.md").is_file()
+
+
+def test_the_file_exists_before_the_first_held_out_call(paths):
+    world = HeldOutWorld(paths, [CrashStep(RECEIPT)])
+    with pytest.raises(PowerCut):
+        world.read()
+
+    assert world.data()["status"] == "started"
+
+
+def test_held_out_needs_a_clean_tree(paths, capsys):
+    assert_refused(HeldOutWorld(paths, clean=False), capsys, "not clean")
+
+
+def test_held_out_needs_the_tag_on_head(paths, capsys):
+    assert_refused(HeldOutWorld(paths, tags=("other",)), capsys, "does not have the tag eval-v1")
+    assert_refused(HeldOutWorld(paths), capsys, "needs --tag", tag=None)
+
+
+def test_held_out_refuses_a_second_run_under_any_name(paths, capsys):
+    HeldOutWorld(paths, replies(*HO_REPLIES)).read()
+    capsys.readouterr()
+
+    assert_refused(HeldOutWorld(paths), capsys, "A held-out result file exists")
+    assert_refused(HeldOutWorld(paths), capsys, "A held-out result file exists",
+                   out=paths.results / "heldout-v2.json")
+
+
+def test_held_out_refuses_a_run_that_is_only_in_git_history(paths, capsys):
+    assert_refused(HeldOutWorld(paths, heldout_in_history=True), capsys, "git history")
+
+
+def test_held_out_refuses_one_provider_and_other_file_names(paths, capsys):
+    assert_refused(HeldOutWorld(paths), capsys, "for dev only", "--provider", "claude")
+    assert_refused(HeldOutWorld(paths), capsys, "must be named",
+                   out=paths.results / "final.json")
+
+
+@pytest.mark.parametrize("answer", ["y", "yes", "run held-out"])
+def test_held_out_needs_the_whole_sentence(paths, answer):
+    world = HeldOutWorld(paths, replies(*HO_REPLIES), answers=[answer])
+
+    assert world.read() == 2
+    assert world.gemini.calls == 0 and not world.out.exists()
+
+
+def test_a_stopped_held_out_run_shows_no_totals_and_can_go_on(paths, capsys):
+    assert HeldOutWorld(paths, [*replies(HO_REPLIES[0]), *NO_ANSWER]).read() == 1
+    output = capsys.readouterr().out
+    assert output.rstrip().endswith("incomplete, 1 of 3 read")
+    assert "Matching" not in output and not list(paths.results.glob("*.md"))
+
+    # The history check is for a new run only: --continue still works.
+    world = HeldOutWorld(paths, replies(RECEIPT, RECEIPT), answers=["y"], heldout_in_history=True)
+    assert world.read("--continue") == 0
+    assert world.gemini.calls == 2
+
+
+@pytest.mark.parametrize(("git", "tag"), [
+    ({"clean": False}, "eval-v1"),
+    ({"commit": "b" * 40}, "eval-v1"),
+    ({"tags": ("eval-v1", "eval-v2")}, "eval-v2"),
+    ({"tags": ()}, "eval-v1"),
+])
+def test_held_out_continue_needs_the_same_tag_commit_and_a_clean_tree(paths, git, tag):
+    HeldOutWorld(paths, NO_ANSWER).read()
+    world = HeldOutWorld(paths, replies(*HO_REPLIES), answers=["y"], **git)
+
+    assert world.read("--continue", tag=tag) == 2
+    assert world.gemini.calls == 0
+
+
+def test_dev_refuses_a_tag(paths):
+    world = World(paths, replies(*DEV_REPLIES))
+
+    assert world.read("--tag", "eval-v1") == 2
+    assert world.chain_loads == 0
+
+
 # --- git ---
 
 
@@ -599,3 +722,26 @@ def test_git_state_of_a_real_repository(tmp_path):
     (tmp_path / "new.py").write_text("y = 2\n", encoding="utf-8")
     dirty = run_eval.read_git_state(tmp_path)
     assert not dirty.clean and dirty.label.endswith("-dirty")
+
+
+def test_git_history_remembers_a_held_out_result(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                        "-c", "commit.gpgsign=false", *args],
+                       cwd=tmp_path, check=True, capture_output=True)
+
+    git("init")
+    git("commit", "--allow-empty", "-m", "the measured code")
+    git("tag", "eval-v1")
+    assert not run_eval.read_git_state(tmp_path).heldout_in_history
+
+    result = tmp_path / "eval" / "results" / "heldout-v1.json"
+    result.parent.mkdir(parents=True)
+    result.write_text("{}", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "the result")
+    git("checkout", "eval-v1")
+
+    # The file is gone from the folder, but not from the history.
+    assert not result.exists()
+    assert run_eval.read_git_state(tmp_path).heldout_in_history

@@ -4,7 +4,9 @@ Usage (from the repo root):
     python tools/run_eval.py read --split dev --out eval/results/dev-run1.json
     python tools/run_eval.py read --split dev --out eval/results/dev-run1.json --continue
     python tools/run_eval.py score eval/results/dev-run1.json
+    python tools/run_eval.py read --split heldout --tag eval-v1 --out eval/results/heldout-v1.json
 
+The held-out set is read ONCE, at a tag, from a clean tree (ADR-005, ADR-021).
 `read` makes real, PAID calls with the keys in .env. It draws each bill fresh,
 sends it through the app's own chain, saves after every bill, and stops before
 it can pass its cost limit. It asks before the first call.
@@ -17,6 +19,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -59,6 +62,9 @@ MAX_TRY_COST_WHEN_MEASURED_USD = 0.0375
 REPLY_OUTCOMES = frozenset({"ok", "invalid_output", "blocked"})
 MAX_NO_REPLY_ATTEMPTS = 3  # then the case is "failed" and the run goes on
 
+HELDOUT_NAME = re.compile(r"heldout-[a-z0-9-]+\.json")
+HELDOUT_SENTENCE = "run held-out once"
+
 FINISHED, STOPPED_EARLY, REFUSED = 0, 1, 2  # exit codes, as in try_extract.py
 ID_PREFIX = {"dev": "dev-", "heldout": "ho-"}
 
@@ -92,6 +98,7 @@ class GitState:
     commit: str  # full hash of HEAD
     clean: bool  # no change outside eval/results/
     tags: tuple[str, ...] = ()  # tags on HEAD
+    heldout_in_history: bool = False  # some commit of any branch has a held-out result
 
     @property
     def label(self) -> str:
@@ -113,6 +120,10 @@ def read_git_state(root: Path) -> GitState:
         clean=not git("status", "--porcelain", "--untracked-files=all", "--", ".",
                       ":(exclude)eval/results"),
         tags=tuple(git("tag", "--points-at", "HEAD").splitlines()),
+        # Checking out the tag makes a result file committed later disappear
+        # from the folder, so the folder alone cannot show an earlier run.
+        heldout_in_history=bool(git("log", "--all", "--full-history", "--format=%h", "--",
+                                    "eval/results/heldout-*")),
     )
 
 
@@ -369,12 +380,33 @@ def check_same_version(old: dict, new: dict) -> None:
                       + ". One file belongs to one version of the code.")
 
 
-def check_out_name(out: Path, paths: Paths) -> None:
+def check_out_name(out: Path, split: str, paths: Paths) -> None:
     """Result files go into eval/results/, which the clean-tree check leaves out."""
     if out.resolve().parent != paths.results.resolve() or out.suffix != ".json":
         raise Refused("--out must be a .json file in eval/results/.")
-    if out.name.lower().startswith("heldout"):
+    if split == "heldout" and not HELDOUT_NAME.fullmatch(out.name):
+        raise Refused("A held-out result file must be named heldout-<name>.json, in small letters.")
+    if split == "dev" and out.name.lower().startswith("heldout"):
         raise Refused("A dev result file must not start with 'heldout'.")
+
+
+def check_heldout(args, state: GitState, paths: Paths) -> None:
+    """The guards of the once-only held-out run (AC 13)."""
+    if args.provider:
+        raise Refused("--provider is for dev only. Held-out uses the app's own chain.")
+    if not args.tag:
+        raise Refused("The held-out run needs --tag, e.g. --tag eval-v1.")
+    if not state.clean:
+        raise Refused("The working tree is not clean. Commit or remove your changes first.")
+    if args.tag not in state.tags:
+        raise Refused(f"HEAD does not have the tag {args.tag}.")
+    if args.go_on:
+        return  # an unfinished run may go on; check_same_version compares tag and commit
+    if any(paths.results.glob("heldout-*")):
+        raise Refused("A held-out result file exists. The held-out set is read once. "
+                      "Only an unfinished run may go on, with --continue.")
+    if state.heldout_in_history:
+        raise Refused("The git history has a held-out result file. The held-out set is read once.")
 
 
 def confirmed(env: Env, question: str, answers: tuple[str, ...]) -> bool:
@@ -388,8 +420,12 @@ def read_command(args, env: Env) -> int:
     """Check everything first, ask, then read. Nothing is created before the answer."""
     paths, out = env.paths, args.out
     fingerprint = golden_hash(paths)
-    check_out_name(out, paths)
+    check_out_name(out, args.split, paths)
     state = env.git(paths.root)
+    if args.split == "heldout":
+        check_heldout(args, state, paths)
+    elif args.tag:
+        raise Refused("--tag is only for the held-out run.")
     if args.go_on and not out.exists():
         raise Refused(f"{out} does not exist, so there is nothing to continue.")
     if not args.go_on and out.exists():
@@ -425,12 +461,18 @@ def read_command(args, env: Env) -> int:
     print(f"Bills to read: {left} of {len(cases)}.")
     print(f"Expected cost: about ${expected_cost(header, left, env.now()):.2f}. "
           f"Already counted: ${spent_usd(data):.4f}. Limit: ${args.max_cost_usd:.2f}.")
-    if not confirmed(env, "These are real, paid AI calls. Start? (y/n) ", ("y", "yes")):
+    if args.split == "heldout" and not args.go_on:
+        print("The held-out set is read ONCE. After this start, a second run is refused.")
+        question, answers = f"Type '{HELDOUT_SENTENCE}' to start: ", (HELDOUT_SENTENCE,)
+    else:
+        question, answers = "These are real, paid AI calls. Start? (y/n) ", ("y", "yes")
+    if not confirmed(env, question, answers):
         print("Not started. No call was made.")
         return REFUSED
 
     data["runs"].append({"started_at": env.now().isoformat(),
                          "max_cost_usd": args.max_cost_usd, "stopped": None})
+    out.parent.mkdir(parents=True, exist_ok=True)  # git does not keep an empty folder
     save_data(out, data)
     try:
         read_cases(cases, data, out, providers, settings, env)
@@ -507,14 +549,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Evaluate the AI chain on the golden set.")
     commands = parser.add_subparsers(dest="command", required=True)
     read = commands.add_parser("read", help="read the bills with real, paid AI calls")
-    read.add_argument("--split", choices=["dev"], required=True)
+    read.add_argument("--split", choices=["dev", "heldout"], required=True)
     read.add_argument("--out", type=Path, required=True, help="eval/results/<name>.json")
     read.add_argument("--continue", dest="go_on", action="store_true",
                       help="read only the bills that have no answer yet")
     read.add_argument("--provider", choices=["gemini", "claude"],
                       help="use only this AI service (default: the app's chain)")
     read.add_argument("--max-cost-usd", type=dollars, default=DEFAULT_MAX_COST_USD)
-    read.set_defaults(tag=None)
+    read.add_argument("--tag", help="held-out only: the git tag that HEAD must have")
     score = commands.add_parser("score", help="score a result file (free, no AI call)")
     score.add_argument("file", type=Path)
     return parser
