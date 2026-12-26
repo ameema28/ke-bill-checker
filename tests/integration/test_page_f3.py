@@ -163,8 +163,13 @@ def test_check_sends_the_corrected_bill_as_json(script):
 def test_a_bad_box_stops_the_check_and_gets_the_focus(script):
     assert "if (bill === null) {" in script
     assert "firstBad.focus();" in script
-    # A box hidden in the closed usage history is shown before it gets the focus.
-    assert "usageDetails.open = true;" in script
+    # Every closed block around a bad box is opened before it gets the focus
+    # (since F6 most boxes are folded away, the usage history even twice).
+    assert "openAround(input);" in function_body(script, "function showError(")
+    opened = function_body(script, "function openAround(")
+    assert "while (block) {" in opened and "block.open = true;" in opened
+    collect = function_body(script, "function collectBill(")
+    assert collect.index("showError(input, result.error);") < collect.index("firstBad.focus();")
 
 
 def test_a_blank_usage_month_is_an_error_but_a_blank_bill_month_is_null(script):
@@ -248,7 +253,9 @@ def test_only_a_new_form_counts_as_a_new_read(script):
     assert show.index("if (readings.waiting !== null) {") < show.index("showCurrentReading();")
     assert show.index("showCurrentReading();") < show.index("return true;")
     assert "buildForm(now.bill);" in function_body(script, "function showCurrentReading(")
-    assert script.count("buildForm(") == 2  # the function, and its only call
+    # The function, its only call with numbers, and the empty form of "Check another bill".
+    assert script.count("buildForm(") == 3
+    assert "buildForm({});" in function_body(script, "function forgetBill(")
 
 
 def test_add_and_remove_count_as_changes(script):
@@ -275,9 +282,11 @@ def test_refusal_is_shown_after_the_check(script):
     assert "We can't check this bill yet" in script
 
 
-def test_focus_moves_to_the_report_heading(script):
-    assert "heading.tabIndex = -1;" in script
-    assert "heading.focus();" in script
+def test_focus_moves_to_the_report_heading(page, script):
+    # Since F6 the result is step 4; every step's heading takes the focus.
+    assert '<h2 tabindex="-1">Step 4 of 4: Your result</h2>' in page
+    assert "showStep(4);" in function_body(script, "function showReport(")
+    assert '.querySelector("h2").focus();' in function_body(script, "function showStep(")
 
 
 def test_report_money_uses_a_fixed_locale(script):

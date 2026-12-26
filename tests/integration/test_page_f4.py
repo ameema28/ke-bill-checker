@@ -98,23 +98,33 @@ def test_the_new_sentence_replaces_the_old_one(page, where):
 
 def test_the_comparison_and_source_appear_only_when_a_tariff_was_used(script):
     show = function_body(script, "function showReport(")
-    assert "if (reply.tariff) {\n          report.append(comparisonBlock(reply.comparison));" in show
+    assert "if (reply.tariff) {\n          report.append(totalsBlock(reply.comparison));" in show
     assert "if (reply.tariff) {\n          report.append(sourceBlock(reply.tariff));" in show
-    # The money table comes before the checks, the source after them.
-    assert show.index("comparisonBlock(") < show.index("sortedChecks(") < show.index("sourceBlock(")
+    # The three total lines come before the checks, the source after them, not folded.
+    assert show.index("totalsBlock(") < show.index("sortedChecks(") < show.index("sourceBlock(")
+    # Since F6 the table is in the closed block with all checks.
+    everything = function_body(script, "function allChecksBlock(")
+    assert "if (reply.tariff) {\n        block.append(comparisonBlock(reply.comparison));" in everything
+    assert everything.index("comparisonBlock(") < everything.index("sortedChecks(")
 
 
 def test_a_missing_comparison_says_so(script):
     block = function_body(script, "function comparisonBlock(")
     assert 'if (!comparison) {\n        block.append(make("p", NO_COMPARISON));' in block
+    # And at the top of the result, where it is not folded away.
+    totals = function_body(script, "function totalsBlock(")
+    assert 'if (!comparison) {\n        block.append(make("p", NO_COMPARISON));' in totals
     assert f'const NO_COMPARISON = "{NO_COMPARISON}";' in script
 
 
 def test_the_table_has_the_three_columns(script):
     block = function_body(script, "function comparisonBlock(")
-    assert '["", "Charged", "Official rate", "Difference"]' in block
+    assert '["", "Charged", "Official", "Difference"]' in block
     assert 'cell.scope = "col";' in block and 'what.scope = "row";' in block
-    assert "if (comparison.tax_estimate !== null) {" in block
+    # Since F6 the estimate stands with the three lines at the top, once.
+    totals = function_body(script, "function totalsBlock(")
+    assert "if (comparison.tax_estimate !== null) {" in totals
+    assert script.count("estimateLine(comparison.tax_estimate)") == 1
 
 
 def test_the_source_link_is_made_safely(script):

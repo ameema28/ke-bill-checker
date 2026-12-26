@@ -16,6 +16,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.schemas import BillRecord, ChargeRow, MeterRow, UsageMonth
+from app.services.checks import check_a4, run_checks
+from app.services.tariff import TARIFF_FILE, load_tariffs
 from tests.fakes import golden_case
 from tests.integration.test_page_f3 import (
     HELPERS_END,
@@ -79,7 +82,8 @@ def f6_legal_lines() -> list[str]:
     return [line[2:] for line in part.splitlines() if line.startswith("- ")]
 
 
-PROMISE, TICK_TEXT, NOT_COVERED, PDF_TEXT, NO_SCRIPT = f6_legal_lines()[:5]
+(PROMISE, TICK_TEXT, NOT_COVERED, PDF_TEXT, NO_SCRIPT,
+ ALL_OK, COMPARE_FIRST, CONFIRMED) = f6_legal_lines()
 
 
 # --- A1, A2, A10: step 1 ---
@@ -127,7 +131,7 @@ def test_the_f2_privacy_note_is_in_a_closed_block(html):
 def test_without_javascript_nothing_can_be_sent(html, script):
     assert f"<noscript><p class=\"notice\">{NO_SCRIPT}</p></noscript>" in html
     assert '<div id="start-buttons" hidden>' in html
-    assert all(f'<section id="step-{step}" hidden>' in html for step in (2, 3))
+    assert all(f'<section id="step-{step}" hidden>' in html for step in (2, 3, 4))
     # Shown by the very last line, so a script that fails shows no button either.
     assert script.rstrip().endswith("startButtons.hidden = false;")
     # The only form is the one with the numbers; it has no address and no file.
@@ -420,3 +424,398 @@ def test_the_photo_kept_is_the_very_picture_that_was_sent(script):
     assert "readings = dropWaiting(readings);" in function_body(script, "async function choose(")
     changes = re.findall(r"readings = (\w+)\(", script)
     assert sorted(set(changes)) == ["acceptWaiting", "afterRead", "dropWaiting"]
+
+
+# ----- part B: steps 3 and 4 -----
+
+
+# --- B1: one step at a time ---
+
+
+def test_only_one_step_is_visible_and_its_heading_gets_the_focus(html, script):
+    headings = re.findall(r'<h2 tabindex="-1">(Step \d of 4: [^<]+)</h2>', html)
+    assert headings == ["Step 1 of 4: Add your bill", "Step 2 of 4: Cover your personal details",
+                        "Step 3 of 4: Confirm a few numbers", "Step 4 of 4: Your result"]
+    assert 'const STEP_IDS = ["step-1", "step-2", "step-3", "step-4"];' in script
+    show = function_body(script, "function showStep(")
+    assert "document.getElementById(id).hidden = index + 1 !== number;" in show
+    for step in (2, 3, 4):
+        assert f'id="back-to-{step - 1}">Back</button>' in section(html, step)
+        assert (f'document.getElementById("back-to-{step - 1}").addEventListener("click", '
+                f"function () {{ showStep({step - 1}); }});") in script
+
+
+def test_going_back_never_touches_the_numbers(script):
+    show = function_body(script, "function showStep(")
+    for change in ("buildForm", "readings =", "forgetBill", "replaceChildren", "rowIds ="):
+        assert change not in show, change
+    assert 'continueButton.addEventListener("click", function () { showStep(3); });' in script
+
+
+# --- B2: the photo in step 3 ---
+
+
+def test_the_photo_changes_only_with_the_form(script):
+    # Amy's point 1: one place gives the form new numbers, and it gives the photo too.
+    show = function_body(script, "function showCurrentReading(")
+    assert "const now = readings.current;" in show
+    assert show.index("buildForm(now.bill);") < show.index("showPhoto(now.photo);")
+    assert script.count("showPhoto(") == 3  # the function, this call, and "Check another bill"
+    assert "showPhoto(null);" in function_body(script, "function forgetBill(")
+    photo = function_body(script, "function showPhoto(")
+    assert "photoUrl = URL.createObjectURL(photo);" in photo  # no canvas, no second export
+    assert photo.index("URL.revokeObjectURL(photoUrl);") < photo.index("URL.createObjectURL(photo)")
+    assert script.count("createObjectURL(") == 1
+
+
+def test_the_photo_zooms_inside_its_own_box(page, html, script):
+    assert "#photo-box { overflow: auto;" in page
+    assert "const PHOTO_ZOOM = 2.5;" in script
+    step = section(html, 3)
+    assert '<p class="message" id="pdf-compare" hidden>Compare with your PDF.</p>' in step
+    # Above the numbers in the page's order, beside them on a wide screen.
+    assert step.index('id="photo-box"') < step.index('id="bill-form"')
+    assert ".compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);" in page
+
+
+# --- B3: key numbers first, one box per field, everything collected ---
+
+
+def test_the_key_numbers_are_visible_and_the_rest_is_folded(html, run_helpers):
+    form = section(html, 3).split('<form id="bill-form"', 1)[1]
+    above, folded = form.split('<details id="other-numbers">', 1)
+    assert 'data-group="key_month"' in above and 'data-list="meter_rows_key"' in above
+    assert 'data-group="key_payable"' in above
+    groups = run_helpers("return [FIELD_GROUPS.key_month, FIELD_GROUPS.key_payable, rowParts('meter_rows')[0]];")
+    names = [field[0] for field in groups[0] + groups[2]["fields"] + groups[1]]
+    assert names == ["bill_month", "previous_reading", "current_reading", "units_kwh",
+                     "amount_payable_within_due_date"]
+    for group in ("details", "charges_total", "taxes_total", "totals"):
+        assert f'data-group="{group}"' in folded and f'data-group="{group}"' not in above
+
+
+def test_every_field_has_exactly_one_box(run_helpers, html):
+    fields, parts, places = run_helpers("""
+        const names = [];
+        Object.keys(FIELD_GROUPS).forEach(g => FIELD_GROUPS[g].forEach(f => names.push(f[0])));
+        const parts = {}, places = [];
+        Object.keys(ROW_LISTS).forEach(function (list) {
+          parts[list] = [].concat(...rowParts(list).map(p => p.fields.map(f => f[0])));
+          rowParts(list).forEach(p => places.push(p.place));
+        });
+        return [names, parts, places];""")
+    lists = {"meter_rows": MeterRow, "charge_rows": ChargeRow, "tax_rows": ChargeRow,
+             "usage_history": UsageMonth}
+    # sorted lists, not sets: a second box for the same field would show here.
+    assert sorted(fields) == sorted(set(BillRecord.model_fields) - set(lists) - {"previous_reading_date"})
+    for name, model in lists.items():
+        assert sorted(parts[name]) == sorted(model.model_fields), name
+    for place in places:
+        assert html.count(f'data-list="{place}"') == 1, place
+
+
+# Fills made-up boxes from a bill the way the page does, and collects them again.
+FORM = """
+    const boxes = {};
+    let rowIds = NO_ROWS, last = 0;
+    function add(list, values) {
+      last += 1;
+      rowIds = withRow(rowIds, list, last);
+      rowParts(list).forEach(p => p.fields.forEach(f => { boxes[boxId(list, last, f[0])] = toBox(f[2], values[f[0]]); }));
+      return last;
+    }
+    function remove(list, id) {
+      rowIds = withoutRow(rowIds, list, id);
+      Object.keys(boxes).filter(k => k.startsWith(list + "-" + id + "-")).forEach(k => { delete boxes[k]; });
+    }
+    function collect() {
+      return assembleBill(rowIds, function (id, kind) {
+        if (!(id in boxes)) { throw new Error("no box " + id); }
+        const result = parseBox(kind, boxes[id]);
+        if (result.error) { throw new Error(id + ": " + result.error); }
+        return result.value;
+      });
+    }
+    function fill(bill) {
+      Object.keys(FIELD_GROUPS).forEach(g => FIELD_GROUPS[g].forEach(f => { boxes["field-" + f[0]] = toBox(f[2], bill[f[0]]); }));
+      Object.keys(ROW_LISTS).forEach(list => (bill[list] || []).forEach(v => add(list, v)));
+    }
+"""
+
+
+@pytest.mark.parametrize("case_id", ["dev-01", "dev-03", "dev-09"])
+def test_every_field_goes_through_the_boxes_and_back(run_helpers, case_id):
+    bill = golden_case(case_id)["bill"]
+    collected = run_helpers(FORM + f"fill({json.dumps(bill)}); return collect();")
+    expected = BillRecord.model_validate(bill).model_dump(mode="json")
+    assert set(collected) == set(BillRecord.model_fields)
+    assert BillRecord.model_validate(collected).model_dump(mode="json") == expected
+
+
+def meter_row(register: str, start: float) -> dict:
+    return {"register_name": register, "previous_reading": start, "current_reading": start + 10,
+            "units_kwh": 10, "mdi_kw": start / 100}
+
+
+def test_removing_a_meter_row_never_mixes_two_rows(run_helpers):
+    # Amy's point 3: the parts of a row are linked by a fixed id, not by its number.
+    first, second, third = (meter_row("Energy", 100), meter_row("Energy - Off Peak", 200),
+                            meter_row("Energy - Peak", 300))
+    new = meter_row("Energy", 400)
+    after_remove, after_add, ids = run_helpers(FORM + f"""
+        fill({json.dumps(dev_bill(meter_rows=[first, second, third]))});
+        const removed = rowIds.meter_rows[0];
+        remove("meter_rows", removed);
+        const afterRemove = collect().meter_rows;
+        const added = add("meter_rows", {json.dumps(new)});
+        return [afterRemove, collect().meter_rows, [removed, added, last]];""")
+    assert after_remove == [second, third]
+    assert after_add == [second, third, new]
+    assert ids[1] == ids[2] and ids[1] > ids[0]  # a new id, never the old one again
+
+
+def test_both_parts_of_a_row_are_added_and_removed_together(script):
+    add = function_body(script, "function addRow(")
+    assert "rowIds = withRow(rowIds, listName, rowId);" in add
+    assert "rowParts(listName).forEach(" in add and "row.dataset.rowId = rowId;" in add
+    remove = function_body(script, "function removeRow(")
+    assert "rowIds = withoutRow(rowIds, listName, rowId);" in remove
+    assert "querySelectorAll('[data-row-id=\"' + rowId + '\"]')" in remove
+    # No other way to add, remove or find a row.
+    assert len(re.findall(r"= withRow\(", script)) == 1 and len(re.findall(r"= withoutRow\(", script)) == 1
+    assert script.count("rowCounter += 1;") == 1 and "rowCounter = " not in script.replace(
+        "let rowCounter = 0;", "")
+    assert "const bill = assembleBill(rowIds, function (id) {" in function_body(script, "function collectBill(")
+
+
+# --- B4: hints ---
+
+
+def a_check(check_id: str, *statuses: str) -> dict:
+    return {"id": check_id, "title": check_id, "status": "warn", "message": "One. Two.",
+            "parts": [{"status": status} for status in statuses]}
+
+
+@pytest.fixture(scope="module")
+def tariffs():
+    return load_tariffs(TARIFF_FILE)
+
+
+def report_for(tariffs, **changes) -> dict:
+    return run_checks(BillRecord.model_validate(dev_bill(**changes)), tariffs).model_dump(mode="json")
+
+
+def test_every_check_has_a_block_that_exists(run_helpers, html, tariffs):
+    blocks = run_helpers("return CHECK_BLOCKS;")
+    assert set(blocks) == {check["id"] for check in report_for(tariffs)["checks"]}
+    named = {name for block in blocks.values() for name in (block if isinstance(block, list) else [block])}
+    for name in named:
+        assert html.count(f'data-block="{name}"') == 1, name
+    assert [check_id for check_id, block in blocks.items() if isinstance(block, list)] == ["A4"]
+
+
+@pytest.mark.parametrize("statuses, block", [
+    (("warn", "ok", "ok", "ok"), "charges"),
+    (("ok", "warn", "ok", "ok"), "taxes"),
+    (("ok", "ok", "warn", "ok"), "totals"),
+    (("ok", "ok", "ok", "warn"), "totals"),
+    (("ok", "warn", "warn", "ok"), "taxes"),  # the first one decides
+    (("ok", "cant_check", "ok", "warn"), "taxes"),
+], ids=["charge-rows", "tax-rows", "month-total", "payable", "two-parts", "cant-check"])
+def test_a4_opens_the_block_of_its_first_part_that_is_not_ok(run_helpers, statuses, block):
+    # Amy's point 4.
+    assert run_helpers(f"return blockForCheck({json.dumps(a_check('A4', *statuses))});") == block
+
+
+def test_the_real_a4_has_its_parts_in_the_order_the_page_expects(run_helpers):
+    # If checks.py ever changed the order, "Show me" would open a wrong block.
+    labels = [part.label for part in check_a4(BillRecord.model_validate(dev_bill())).parts]
+    assert labels == ["Charge rows add up to Electricity Charges", "Tax rows add up to Taxes and Duties",
+                      "Electricity Charges + Taxes and Duties = Electricity Charges for current month",
+                      "Amount Payable within Due Date = Electricity Charges for current month"]
+    assert run_helpers("return CHECK_BLOCKS.A4;") == ["charges", "taxes", "totals", "totals"]
+
+
+def test_hint_lines_name_what_does_not_fit(run_helpers, tariffs):
+    good = report_for(tariffs)
+    wrong = report_for(tariffs, taxes_and_duties=1.0, no_of_months=None)
+    lines = run_helpers(f"return [{json.dumps(good)}, {json.dumps(wrong)}, null,"
+                        ' {status: "refused", reason: "tou", message: "x"}].map(hintLines);')
+    assert lines[0] == {"fits": True, "warn": [], "cantCheck": []}
+    assert lines[1]["fits"] is False
+    assert {"id": "A4", "text": "At least one total does not match the rows above it.",
+            "block": "taxes"} in lines[1]["warn"]
+    assert lines[1]["cantCheck"] == [{
+        "id": "M2", "text": "The number of months is missing, so this could not be checked.",
+        "block": "details"}]
+    assert lines[2:] == [None, None]  # no reply or a refusal: step 3 works without hints
+
+
+def test_a_late_hint_is_dropped(run_helpers):
+    # Amy's point 2: also when no number was edited.
+    assert run_helpers("""
+        const sent = {form: 3, read: 1, resultAsked: false};
+        return [sent, {form: 3, read: 1, resultAsked: true}, {form: 4, read: 1, resultAsked: false},
+                {form: 3, read: 2, resultAsked: false}].map(now => hintStillWanted(sent, now));""") == [
+        True, False, False, False]
+
+
+def test_the_hint_call_never_gets_in_the_way(script):
+    ask = function_body(script, "async function askForHints(")
+    for touch in ("checking =", "checkButton", "checkMessage", "focus()", "showStep", "showReport",
+                  "disabled", "report."):
+        assert touch not in ask, touch
+    # Nothing is shown before the question whether it is still wanted.
+    assert ask.index("if (!hintStillWanted(sent, hintMoment())) {") < ask.index("showHints(lines);")
+    submit = script.split('billForm.addEventListener("submit"', 1)[1].split("\n    });", 1)[0]
+    # The click counts first, before anything can stop it.
+    assert submit.index("resultAsked = true;") < submit.index("if (checking) {")
+    assert "resultAsked = false;" in function_body(script, "function buildForm(")
+    # One call per reading, not awaited.
+    assert script.count("askForHints(") == 2
+    assert "\n      askForHints(now.bill);" in script
+
+
+def test_an_edit_takes_back_that_the_numbers_fit(script):
+    assert "markHintsOld();" in function_body(script, "function formChanged(")
+    old = function_body(script, "function markHintsOld(")
+    assert 'if (hintsBox.dataset.fits === "true") {\n        hideHints();' in old
+    assert "hintsOld.hidden = false;" in old
+
+
+# --- B5, B7: the buttons ---
+
+
+def test_the_buttons_of_steps_3_and_4(html, script):
+    assert '<button type="submit" class="primary" id="check-button">Yes, show my result</button>' in section(html, 3)
+    step = section(html, 4)
+    assert ">Fix a number</button>" in step and ">Check another bill</button>" in step
+    assert 'getElementById("fix-button").addEventListener("click", function () { showStep(3); });' in script
+    another = script.split('getElementById("another-button")', 1)[1].split("});", 1)[0]
+    assert another.index("forgetBill();") < another.index("showStep(1);")
+    assert "complaint" not in html.lower()  # F5 is not built yet
+
+
+# --- B6: the result ---
+
+
+def verdict_of(run_helpers, report: dict) -> dict:
+    return run_helpers(f"return verdict({json.dumps(report)});")
+
+
+def test_verdict_ok(run_helpers, tariffs):
+    report = report_for(tariffs)
+    assert report["overall"] == "ok"
+    assert verdict_of(run_helpers, report) == {
+        "title": "We found nothing to question.", "text": ALL_OK, "cantCheck": []}
+
+
+def test_verdict_counts_the_warnings(run_helpers, tariffs):
+    one = report_for(tariffs, bill_charge_mode="AVG")
+    several = report_for(tariffs, bill_charge_mode="AVG", taxes_and_duties=1.0, lps_5_amount=1.0)
+    assert verdict_of(run_helpers, one) == {
+        "title": "1 thing to look at.", "text": COMPARE_FIRST, "cantCheck": []}
+    warned = sum(check["status"] == "warn" for check in several["checks"])
+    assert warned > 1
+    assert verdict_of(run_helpers, several)["title"] == f"{warned} things to look at."
+
+
+def test_verdict_incomplete_is_never_ok_and_names_what_is_missing(run_helpers, tariffs):
+    report = report_for(tariffs, no_of_months=None)
+    assert report["overall"] == "incomplete"
+    assert verdict_of(run_helpers, report) == {
+        "title": "We could not check everything.", "text": report["summary"],
+        "cantCheck": ["One month billed: The number of months is missing, so this could not be checked."]}
+
+
+def test_cant_check_is_named_next_to_a_warning_too(run_helpers, tariffs, script):
+    report = report_for(tariffs, no_of_months=None, bill_charge_mode="AVG")
+    words = verdict_of(run_helpers, report)
+    assert words["title"] == "1 thing to look at."
+    assert len(words["cantCheck"]) == 1 and words["cantCheck"][0].startswith("One month billed: ")
+    block = function_body(script, "function verdictBlock(")
+    assert "words.cantCheck.forEach(" in block and 'make("details")' not in block
+    assert 'const COULD_NOT_CHECK = "We could not check these:";' in script
+
+
+def test_cant_check_is_really_shown_in_the_result(run_helpers, tariffs, script):
+    """Runs the page's own display functions with a small stand-in for the DOM.
+
+    The two tests above look at the words. This one fails when the words are
+    right but the page does not put them on the screen.
+    """
+    report = report_for(tariffs, no_of_months=None)
+    functions = "\n".join(function_body(script, f"function {name}(") + "\n}" for name in (
+        "verdictBlock", "allChecksBlock", "sortedChecks"))
+    constants = "\n".join(re.search(rf"const {name} = .*?;", script)[0] for name in (
+        "COULD_NOT_CHECK", "STATUS_ORDER"))
+    shown = run_helpers("""
+        function make(tag, text) {
+          return {tag: tag, text: text || "", dataset: {}, inside: [],
+                  append(...parts) { this.inside.push(...parts); }};
+        }
+        function checkBlock(check) { return make("article", check.id + " " + check.status); }
+        function comparisonBlock() { return make("table"); }
+        function texts(block) { return [block.text].concat(...block.inside.map(texts)).filter(Boolean); }
+        """ + constants + "\n" + functions + f"""
+        const reply = {json.dumps(report)};
+        return [texts(verdictBlock(verdict(reply))), texts(allChecksBlock(reply))];""")
+    assert shown[0][-2:] == [
+        "We could not check these:",
+        "One month billed: The number of months is missing, so this could not be checked."]
+    # The closed list holds every check, what could not be checked first.
+    assert shown[1][:2] == ["See all 9 checks", "M2 cant_check"]
+    assert sorted(line.split()[0] for line in shown[1][1:]) == [
+        "A1", "A2", "A3", "A4", "A5", "M1", "M2", "R1", "R2"]
+
+
+def test_the_three_total_lines(run_helpers):
+    comparison = {"total": {"charged": 9465.0, "expected": 8625.0, "difference": 840.0}}
+    assert run_helpers(f"return totalLines({json.dumps(comparison)});") == [
+        ["You were charged", "Rs 9,465.00"], ["Official rates give", "Rs 8,625.00"],
+        ["Difference", "Rs 840.00"]]
+
+
+def test_the_result_has_its_parts_in_order(script):
+    show = function_body(script, "function showReport(")
+    parts = ["verdictBlock(verdict(reply))", "totalsBlock(", 'if (check.status === "warn") {',
+             "allChecksBlock(reply)", "sourceBlock(", "reportNote.hidden = false;"]
+    places = [show.index(part) for part in parts]
+    assert places == sorted(places)
+    everything = function_body(script, "function allChecksBlock(")
+    assert '"See all " + reply.checks.length + " checks"' in everything
+    assert "block.open" not in everything  # closed
+    assert "Fixed and unit charges only." in script
+
+
+def test_the_note_under_every_report(html):
+    note = html.split('id="report-note" hidden>', 1)[1].split("</div>", 1)[0]
+    assert f"<p>{CONFIRMED}</p>" in note
+    assert "<details" not in section(html, 4)  # nothing that must be seen is folded
+
+
+@pytest.mark.parametrize("line", [ALL_OK, COMPARE_FIRST])
+def test_the_page_uses_the_legal_lines_of_the_result(script, line):
+    assert f'"{line}"' in script
+
+
+# --- B8, B9: words and look ---
+
+
+@pytest.mark.parametrize("words", ["error by k-electric", "overcharged", "undercharged", "refund",
+                                   "proof", "guaranteed"])
+def test_the_page_never_blames_or_promises(page, words):
+    assert words not in page.lower()
+
+
+def test_the_page_loads_nothing_from_elsewhere(page):
+    # No CDN, no font, no logo: the only outside address is the README link.
+    assert re.findall(r'(?:src|href)="([^"]+)"', page) == [
+        "https://github.com/ameema28/ke-bill-checker#privacy-and-data-policy"]
+    assert "@import" not in page and "url(" not in page
+
+
+def test_buttons_are_large_enough_for_a_finger(page):
+    style = page.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert "button { font: inherit; min-height: 44px;" in style
+    assert "body { font-family: system-ui, sans-serif;" in style
