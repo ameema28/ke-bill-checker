@@ -1,67 +1,103 @@
 <!DOCTYPE html>
 <html lang="en">
 <!--
-  The one page: upload a bill, the AI reads it, the user corrects the figures
-  in a form, then "Check my bill" sends them to /api/v1/bills/check.
+  The one page, in 4 steps (F6, ADR-022): add the bill, cover personal details,
+  confirm a few numbers, see the result. The covering happens here, in the
+  browser: for a photo only a new picture with the black boxes painted into it
+  is ever sent, never the original file.
   Every legal sentence here is copied from docs/LEGAL_TEXT.md; change it there first.
 
   Look and logic are kept apart, so the page can be restyled without touching
   the script (ADR-019):
   - The script finds elements only by id and data- attributes.
-  - It only sets text, values, hidden, disabled, aria-*, data-status, a
-    table header's scope and a link's href, rel and target. It never sets a
-    class or a style; the CSS below decides how things look.
+  - It only sets text, values, hidden, disabled, checked, open, aria-*, data-*,
+    a canvas's or picture's size, a table header's scope and a link's href,
+    rel and target. It never sets a class or a style; the CSS below decides
+    how things look.
   - Values are shown only with textContent / value (as text, never as HTML).
+
+  Without JavaScript nothing can be sent: the file inputs are in no form and
+  have no name, and their buttons are shown by the script's last line.
 -->
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KE Bill Checker</title>
   <style>
+    /* One accent colour. It is on purpose not a K-Electric colour. */
+    :root { --accent: #5a3d8a; --accent-soft: #f3eff9; --line: #c9c4d1; --text: #22202a; --quiet: #5c5866; }
     /* A hidden element stays hidden even if a later rule gives it grid or flex. */
     [hidden] { display: none !important; }
     *, *::before, *::after { box-sizing: border-box; }
-    body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
-    .banner { background: #fff4ce; border: 1px solid #d9b500; padding: 0.5rem 0.75rem; }
-    form { margin: 1.5rem 0; }
-    input[type="file"] { max-width: 100%; margin: 0.5rem 0; }
-    /* Big enough to tap on a phone. */
-    button { font-size: 1rem; padding: 0.6rem 1.2rem; }
-    button:disabled { opacity: 0.6; }
-    #status { font-weight: bold; }
-    .notice { background: #e8f1ff; border: 1px solid #6c9bd2; padding: 0.5rem 0.75rem; margin-bottom: 1rem; }
+    body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 0 auto; padding: 1rem; line-height: 1.5; color: var(--text); background: #fff; }
+    h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
+    h2 { font-size: 1.3rem; margin: 0.75rem 0 0.5rem; }
+    h2:focus { outline: 3px solid var(--accent); outline-offset: 4px; }
+    a { color: var(--accent); }
+    .banner { border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0 0 1rem; font-size: 0.95rem; }
+    .promise { font-weight: bold; }
+    .quiet { color: var(--quiet); font-size: 0.95rem; }
+    .notice { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 0.5rem 0.75rem; margin-bottom: 1rem; }
     .notice p { margin: 0.25rem 0; }
+    .message { font-weight: bold; margin: 0.5rem 0; }
+    .message:empty { display: none; }
+    /* Stays in view: a file can be chosen from further down the page. */
+    #file-message { position: sticky; top: 0; background: #fff; padding: 0.5rem 0; }
+
+    /* Big enough to tap on a phone: at least 44 px high. */
+    button { font: inherit; min-height: 44px; padding: 0.5rem 1rem; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; font-weight: bold; }
+    button.large { display: block; width: 100%; min-height: 64px; margin: 0 0 0.75rem; font-size: 1.15rem; }
+    button:disabled { opacity: 0.6; cursor: default; }
+    button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+    /* A device with a mouse has no phone camera to open. */
+    @media (hover: hover) and (pointer: fine) { #camera-button { display: none; } }
+
+    /* Step 2: covering */
+    fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+    /* No border or padding on the canvas: its rectangle must be exactly the picture. */
+    #cover-canvas { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; cursor: crosshair; touch-action: pinch-zoom; }
+    .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.5rem; }
+    .lists h3 { font-size: 1.05rem; margin: 0.75rem 0 0.25rem; }
+    .lists ul { margin: 0; padding-left: 1.25rem; }
+    .tick { display: flex; gap: 0.75rem; align-items: flex-start; min-height: 44px; padding: 0.5rem 0; }
+    .tick input { width: 1.5rem; height: 1.5rem; flex: none; margin: 0; accent-color: var(--accent); }
+    figure { margin: 0.5rem 0; }
+    figure svg { display: block; width: 100%; max-width: 22rem; height: auto; border: 1px solid var(--line); }
 
     /* The correction form */
-    fieldset { border: 1px solid #ccc; margin: 0 0 1rem; padding: 0.5rem 0.75rem 0.75rem; min-width: 0; }
+    fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 1rem; padding: 0.5rem 0.75rem 0.75rem; min-width: 0; }
     legend { font-weight: bold; padding: 0 0.25rem; }
     fieldset fieldset { border-style: dashed; margin: 0.5rem 0; padding: 0.4rem 0.5rem 0.5rem; }
     /* Rows sit inside two borders, so their boxes may be narrower: two per line on a phone. */
     fieldset fieldset [data-role="fields"] { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
     [data-role="fields"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem 0.75rem; }
     [data-role="field"] label { display: block; font-size: 0.9rem; }
-    [data-role="field"] input, [data-role="field"] select { width: 100%; min-width: 0; font-size: 1rem; padding: 0.35rem; }
+    [data-role="field"] input, [data-role="field"] select { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 0.35rem; }
     [aria-invalid="true"] { border: 2px solid #b00020; }
     [data-role="error"] { color: #b00020; font-size: 0.9rem; margin: 0.2rem 0 0; }
-    [data-role="empty"] { color: #666; font-style: italic; margin: 0.25rem 0; }
-    [data-role="remove"] { margin-top: 0.5rem; font-size: 0.9rem; padding: 0.4rem 0.8rem; }
-    [data-add] { font-size: 0.9rem; padding: 0.4rem 0.8rem; margin-top: 0.25rem; }
-    details { border: 1px solid #ccc; padding: 0.5rem 0.75rem; margin: 0 0 1rem; }
-    summary { font-weight: bold; cursor: pointer; }
+    [data-role="missing"] { color: #7a4100; font-size: 0.9rem; font-weight: bold; margin: 0.2rem 0 0; }
+    [data-missing="true"] input { border: 2px solid #7a4100; }
+    [data-role="empty"] { color: var(--quiet); font-style: italic; margin: 0.25rem 0; }
+    [data-role="remove"] { margin-top: 0.5rem; font-size: 0.9rem; }
+    [data-add] { font-size: 0.9rem; margin-top: 0.25rem; }
+    details { border: 1px solid var(--line); border-radius: 6px; padding: 0 0.75rem; margin: 0 0 1rem; }
+    details[open] { padding-bottom: 0.75rem; }
+    summary { font-weight: bold; cursor: pointer; padding: 0.6rem 0; min-height: 44px; }
     #check-message { font-weight: bold; }
 
     /* The report: words carry the meaning, colour only helps. */
     #report { margin: 1.5rem 0; }
-    #report h2:focus { outline: 3px solid #6c9bd2; }
     #report article { border-left: 6px solid #999; background: #f6f6f6; padding: 0.5rem 0.75rem; margin: 0 0 0.75rem; }
     #report article h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
     #report article p { margin: 0.25rem 0; }
     #report ul { margin: 0.25rem 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
-    #report article[data-status="warn"] { border-left-color: #b35900; background: #fff3e6; }
+    #report article[data-status="warn"] { border-left-color: #8a4b00; background: #fdf4ea; }
     #report article[data-status="cant_check"] { border-left-color: #777; background: #f1f1f1; }
     #report article[data-status="ok"] { border-left-color: #2e7d32; background: #edf7ee; }
     #report li[data-status="warn"] { font-weight: bold; }
-    #report[data-status="refused"] { border: 1px solid #b35900; background: #fff3e6; padding: 0.5rem 0.75rem; }
+    #report[data-status="refused"] { border: 1px solid #8a4b00; background: #fdf4ea; padding: 0.5rem 0.75rem; }
     /* Expected vs charged (F4). The table scrolls inside its box, never the page. */
     #report section { margin: 0 0 1rem; }
     #report h3 { font-size: 1.05rem; }
@@ -77,32 +113,138 @@
 <body>
   <h1>KE Bill Checker</h1>
   <p class="banner">Unofficial — not affiliated with K-Electric. Information only, not financial or legal advice.</p>
-
-  <section>
-    <h2>Privacy</h2>
-    <p><strong>What happens to your bill</strong></p>
-    <ul>
-      <li>To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if Gemini is down. That includes anything printed on it, such as your name and account number. That service's own data policy applies (link in the README).</li>
-      <li>So please black out your name, address, account number and CNIC (if shown) before uploading.</li>
-      <li>We never extract, store or log personal details. We only read the billing figures (units, charges, taxes, dates).</li>
-      <li>We do not save your bill photo or PDF. It stays in memory and is dropped as soon as it has been read.</li>
-      <li>We keep a small technical log (time, which AI service, how long it took, cost, success/failure). It never contains numbers or text from your bill.</li>
-      <li>Please don't upload anyone else's bill without their permission.</li>
-    </ul>
-  </section>
-
-  <form id="upload-form" action="/api/v1/bills/extract" method="post" enctype="multipart/form-data">
-    <label for="file">Your bill (JPEG or PNG photo, or PDF, up to {{ max_upload_mb }} MB)</label><br>
-    <!-- "accept" only helps the file picker. The server decides the real type. -->
-    <input type="file" id="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required><br>
-    <button type="submit" id="read-button">Read my bill</button>
-  </form>
+  <noscript><p class="notice">This page needs JavaScript to cover your personal details before anything is sent. Without JavaScript nothing can be sent.</p></noscript>
 
   <!-- aria-live makes screen readers announce the message when it changes. -->
-  <p id="status" aria-live="polite"></p>
+  <p class="message" id="file-message" aria-live="polite"></p>
 
-  <section id="correction" hidden>
-    <h2>Check the numbers</h2>
+  <section id="step-1">
+    <h2 tabindex="-1">Step 1 of 4: Add your bill</h2>
+    <p class="promise">Cover your personal details first. Only the covered picture is sent to the AI service. We never save your bill.</p>
+    <div id="start-buttons" hidden>
+      <button type="button" class="large primary" id="camera-button">Take a photo</button>
+      <button type="button" class="large primary" id="file-button">Choose a file</button>
+      <p class="quiet">A JPEG or PNG photo, or a PDF up to {{ max_upload_mb }} MB. You cover your details in the next step.</p>
+    </div>
+    <!-- No name and no form: a browser can never post these files by itself. -->
+    <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+    <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.pdf" hidden>
+
+    <h3>For a good photo</h3>
+    <ul>
+      <li>Lay the bill flat.</li>
+      <li>Use good light, without shadow.</li>
+      <li>Fit the whole page in the photo.</li>
+    </ul>
+
+    <details>
+      <summary>See an example</summary>
+      <figure>
+        <!-- Everything here is made up: layout, names and numbers. -->
+        <svg viewBox="0 0 320 400" role="img" aria-labelledby="example-title" font-family="sans-serif" font-size="11">
+          <title id="example-title">Made-up example of a bill: name, address, CNIC, account and meter number are covered with black boxes; month, readings, units and amounts stay visible.</title>
+          <rect width="320" height="400" fill="#fff"/>
+          <text x="16" y="26" font-size="15" font-weight="bold">Electricity bill</text>
+          <text x="304" y="26" text-anchor="end">Made-up example</text>
+          <line x1="16" y1="36" x2="304" y2="36" stroke="#999"/>
+          <text x="16" y="56">Name and address</text>
+          <rect x="130" y="44" width="174" height="32" fill="#000"/>
+          <text x="16" y="94">CNIC number</text>
+          <rect x="130" y="83" width="174" height="15" fill="#000"/>
+          <text x="16" y="114">Account number</text>
+          <rect x="130" y="103" width="174" height="15" fill="#000"/>
+          <text x="16" y="134">Meter number</text>
+          <rect x="130" y="123" width="174" height="15" fill="#000"/>
+          <line x1="16" y1="150" x2="304" y2="150" stroke="#999"/>
+          <text x="16" y="170">Bill month</text><text x="304" y="170" text-anchor="end">Jan-30</text>
+          <text x="16" y="190">Previous reading</text><text x="304" y="190" text-anchor="end">1000</text>
+          <text x="16" y="210">Current reading</text><text x="304" y="210" text-anchor="end">1100</text>
+          <text x="16" y="230">Units</text><text x="304" y="230" text-anchor="end">100</text>
+          <line x1="16" y1="242" x2="304" y2="242" stroke="#999"/>
+          <text x="16" y="262">Fixed charge</text><text x="304" y="262" text-anchor="end">100.00</text>
+          <text x="16" y="282">Unit charge (100 at 10.00)</text><text x="304" y="282" text-anchor="end">1,000.00</text>
+          <text x="16" y="302">Taxes</text><text x="304" y="302" text-anchor="end">110.00</text>
+          <line x1="16" y1="314" x2="304" y2="314" stroke="#999"/>
+          <text x="16" y="336" font-weight="bold">To pay by 15 Jan</text><text x="304" y="336" text-anchor="end" font-weight="bold">1,210.00</text>
+          <text x="16" y="372">QR code</text>
+          <rect x="258" y="346" width="46" height="46" fill="#000"/>
+        </svg>
+        <figcaption>Made-up example. The black boxes cover what is personal; the numbers stay visible.</figcaption>
+      </figure>
+    </details>
+  </section>
+
+  <section id="step-2" hidden>
+    <h2 tabindex="-1">Step 2 of 4: Cover your personal details</h2>
+    <!-- One fieldset: while a bill is being read, the script disables everything in it at once. -->
+    <fieldset class="plain" id="cover-controls">
+      <button type="button" id="back-to-1">Back</button>
+
+      <div id="photo-tools" hidden>
+        <p>Drag on the photo with your finger or mouse to draw a black box over each personal detail. Use two fingers to zoom in.</p>
+        <p class="notice" id="small-photo" hidden>This picture is small, so small text may not be readable. You can still go on.</p>
+        <canvas id="cover-canvas" tabindex="0" role="application" aria-label="Your photo with the black boxes" aria-describedby="keyboard-help box-status"></canvas>
+        <p class="quiet" id="box-status" aria-live="polite"></p>
+        <div class="buttons">
+          <button type="button" id="undo-box">Undo last box</button>
+          <button type="button" id="remove-boxes">Remove all boxes</button>
+          <button type="button" id="add-box">Add a box</button>
+          <button type="button" id="other-photo">Choose another photo</button>
+        </div>
+        <p class="quiet" id="keyboard-help">With a keyboard: "Add a box" puts a box in the middle. The arrow keys move it, Shift and the arrow keys change its size, Delete removes it.</p>
+        <div class="lists">
+          <div>
+            <h3>Cover these</h3>
+            <ul>
+              <li>Name and address</li>
+              <li>CNIC number</li>
+              <li>Account, contract and consumer numbers</li>
+              <li>Invoice number and dispatch ID</li>
+              <li>Meter number</li>
+              <li>QR codes</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Leave these visible</h3>
+            <ul>
+              <li>Bill month</li>
+              <li>Tariff and load</li>
+              <li>Meter readings</li>
+              <li>Units, charges and totals</li>
+              <li>Dates</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="notice" id="pdf-note" hidden>
+        <p>A PDF can't be covered here. The whole file is sent to the AI service, with everything printed on it.</p>
+        <p>You have two ways: upload a screenshot of the bill instead and cover it here, or tick the box below to send the PDF as it is.</p>
+        <button type="button" id="other-file">Upload a screenshot instead</button>
+      </div>
+
+      <label class="tick"><input type="checkbox" id="covered-tick" aria-describedby="tick-message not-covered"> <span>I covered my personal details, or I agree that what is visible is sent to the AI service.</span></label>
+      <p class="message" id="not-covered" hidden>You have not covered anything yet.</p>
+      <p class="message" id="tick-message" aria-live="assertive"></p>
+      <button type="button" class="primary" id="read-button">Read my bill</button>
+    </fieldset>
+
+    <p class="message" id="status" aria-live="polite"></p>
+
+    <div class="notice" id="unclear" hidden>
+      <p id="unclear-text" tabindex="-1"></p>
+      <div class="buttons">
+        <button type="button" class="primary" id="retake-button">Take a new photo</button>
+        <button type="button" id="use-anyway-button">Continue anyway</button>
+      </div>
+    </div>
+  </section>
+
+  <button type="button" id="continue-button" hidden>Continue with the numbers I already have</button>
+
+  <section id="step-3" hidden>
+    <h2 tabindex="-1">Step 3 of 4: Confirm the numbers</h2>
+    <button type="button" id="back-to-2">Back</button>
     <div class="notice">
       <p>Read by AI. Please compare these numbers with your bill.</p>
       <p id="read-by"></p>
@@ -126,6 +268,7 @@
       <fieldset>
         <legend>Charges</legend>
         <div data-list="charge_rows"></div>
+        <p id="no-variable-row" data-role="missing" hidden>No variable (energy) charge row was read. Please add it with "Add a charge row".</p>
         <button type="button" data-add="charge_rows">Add a charge row</button>
         <div data-role="fields" data-group="charges_total"></div>
       </fieldset>
@@ -160,6 +303,18 @@
       <p>For an official answer, contact K-Electric (118) or NEPRA.</p>
     </div>
   </section>
+
+  <details id="privacy">
+    <summary>What happens to your bill</summary>
+    <ul>
+      <li>To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if Gemini is down. That includes anything printed on it, such as your name and account number. That service's own data policy applies (link in the README).</li>
+      <li>So please black out your name, address, account number and CNIC (if shown) before uploading.</li>
+      <li>We never extract, store or log personal details. We only read the billing figures (units, charges, taxes, dates).</li>
+      <li>We do not save your bill photo or PDF. It stays in memory and is dropped as soon as it has been read.</li>
+      <li>We keep a small technical log (time, which AI service, how long it took, cost, success/failure). It never contains numbers or text from your bill.</li>
+      <li>Please don't upload anyone else's bill without their permission.</li>
+    </ul>
+  </details>
 
   <footer>
     <a href="https://github.com/ameema28/ke-bill-checker#privacy-and-data-policy">README: privacy details and the AI services' data policies</a>
@@ -338,12 +493,218 @@
         return null;
       }
     }
+
+    // --- covering a photo (F6) ---
+
+    // The longest side of the picture we send. Enough for small print, and
+    // small enough for the upload limit. A smaller photo is never enlarged.
+    const MAX_LONG_SIDE = 2600;
+    // Below this, the small print of a whole bill is only a few pixels high.
+    const SMALL_LONG_SIDE = 800;
+    // [longest side, JPEG quality], tried in this order until the picture is
+    // under the upload limit: first a little less quality, then less size.
+    const EXPORT_TRIES = [[2600, 0.92], [2600, 0.85], [2600, 0.75], [2000, 0.75]];
+
+    // The size of a picture whose longest side is at most `longest`.
+    // (4000, 3000, 2600) -> 2600 x 1950; (700, 900, 2600) -> 700 x 900.
+    function fitSize(width, height, longest) {
+      const scale = Math.min(1, longest / Math.max(width, height));
+      return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+    }
+
+    // A place on the screen -> the same place in the picture, never outside it.
+    // The photo is shown 300 px wide at left 10 and is really 3000 px wide:
+    // screen x 160 -> picture x 1500.
+    function toPicturePoint(clientX, clientY, shown, picture) {
+      const x = (clientX - shown.left) * picture.width / shown.width;
+      const y = (clientY - shown.top) * picture.height / shown.height;
+      return {
+        x: Math.min(picture.width, Math.max(0, x)),
+        y: Math.min(picture.height, Math.max(0, y)),
+      };
+    }
+
+    // The smallest side a box may have, in picture pixels.
+    function smallestSide(picture) {
+      return Math.max(4, Math.round(Math.max(picture.width, picture.height) * 0.005));
+    }
+
+    // Two corners, dragged in any direction -> a box, or null for a tap.
+    // Rounded outwards to whole pixels, so no edge pixel is only half covered.
+    // (10.6, 20.2) to (50.1, 40.9) -> x 10, y 20, 41 wide, 21 high.
+    function boxBetween(start, end, picture) {
+      const left = Math.floor(Math.min(start.x, end.x));
+      const top = Math.floor(Math.min(start.y, end.y));
+      const right = Math.ceil(Math.max(start.x, end.x));
+      const bottom = Math.ceil(Math.max(start.y, end.y));
+      const least = smallestSide(picture);
+      if (right - left < least || bottom - top < least) {
+        return null;
+      }
+      return { x: left, y: top, width: right - left, height: bottom - top };
+    }
+
+    // "Add a box": in the middle, wide and low like a line of print.
+    function middleBox(picture) {
+      const width = Math.max(smallestSide(picture), Math.round(picture.width * 0.3));
+      const height = Math.max(smallestSide(picture), Math.round(picture.height * 0.05));
+      return {
+        x: Math.round((picture.width - width) / 2), y: Math.round((picture.height - height) / 2),
+        width: width, height: height,
+      };
+    }
+
+    const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+    // The box after an arrow key: moved, or with Shift resized at its right
+    // and bottom edges. It stays inside the picture. Another key -> null.
+    function boxAfterKey(box, key, shift, picture) {
+      const arrow = Object.prototype.hasOwnProperty.call(ARROWS, key) ? ARROWS[key] : null;
+      if (!arrow) {
+        return null;
+      }
+      const step = Math.max(1, Math.round(Math.max(picture.width, picture.height) * 0.01));
+      const least = smallestSide(picture);
+      function between(value, low, high) {
+        return Math.min(high, Math.max(low, value));
+      }
+      if (shift) {
+        return {
+          x: box.x, y: box.y,
+          width: between(box.width + arrow[0] * step, least, picture.width - box.x),
+          height: between(box.height + arrow[1] * step, least, picture.height - box.y),
+        };
+      }
+      return {
+        x: between(box.x + arrow[0] * step, 0, picture.width - box.width),
+        y: between(box.y + arrow[1] * step, 0, picture.height - box.height),
+        width: box.width, height: box.height,
+      };
+    }
+
+    // --- what may be sent (F6) ---
+
+    // The same signature the server uses: a PDF starts with "%PDF-".
+    // The file's name is never asked; anyone can change it.
+    function isPdf(firstBytes) {
+      const signature = [0x25, 0x50, 0x44, 0x46, 0x2d];
+      return signature.every(function (byte, index) { return firstBytes[index] === byte; });
+    }
+
+    // PRIVACY RULE (ADR-022): the only way to a request. For a photo it gives
+    // the new, covered picture or nothing; the original is not even an input.
+    // A PDF cannot be covered here, so it is sent as it is, after the tick.
+    // Fixed names: a file's own name can hold a name or an account number.
+    function fileToSend(kind, pdfFile, coveredImage) {
+      if (kind === "photo" && coveredImage) {
+        return { data: coveredImage, name: "bill.jpg" };
+      }
+      if (kind === "pdf" && pdfFile) {
+        return { data: pdfFile, name: "bill.pdf" };
+      }
+      return null;
+    }
+
+    const TICK_NEEDED = "Please tick this box first. Nothing has been sent.";
+
+    // Why the bill may not be sent yet, or "" when it may.
+    function tickProblem(ticked) {
+      return ticked === true ? "" : TICK_NEEDED;
+    }
+
+    // "You have not covered anything yet." is shown for a photo without a box.
+    function nothingCovered(kind, boxCount) {
+      return kind === "photo" && boxCount === 0;
+    }
+
+    // --- is the photo clear enough? (F6) ---
+
+    // This many of the 8 key fields missing -> ask for a new photo. One or two
+    // can be missing on a clear photo too (a fold, a box drawn too large), and
+    // are quickly typed in; from three on, a new photo is less work.
+    // The rule only sees EMPTY fields. A number that was misread with
+    // confidence looks fine here; only comparing it with the bill finds it.
+    const UNCLEAR_LIMIT = 3;
+    const UNCLEAR_PHOTO = "This photo is hard to read. Please take it again: flat, in good light, the whole page.";
+    const UNCLEAR_PDF = "This PDF is hard to read. Please try a clear photo or a screenshot of the bill instead.";
+
+    // The key fields the AI could not read.
+    // A bill without its month and total -> ["bill_month", "current_month_total"].
+    function missingKeyFields(bill) {
+      function isMissing(value) {
+        return value === null || value === undefined || value === "";
+      }
+      const meter = (bill.meter_rows || [])[0] || {};
+      const hasVariableAmount = (bill.charge_rows || []).some(function (row) {
+        return row.kind === "variable" && !isMissing(row.amount);
+      });
+      const missing = [];
+      if (isMissing(bill.bill_month)) {
+        missing.push("bill_month");
+      }
+      ["previous_reading", "current_reading", "units_kwh"].forEach(function (name) {
+        if (isMissing(meter[name])) {
+          missing.push(name);
+        }
+      });
+      if (!hasVariableAmount) {
+        missing.push("variable_amount");
+      }
+      ["electricity_charges", "current_month_total", "amount_payable_within_due_date"].forEach(function (name) {
+        if (isMissing(bill[name])) {
+          missing.push(name);
+        }
+      });
+      return missing;
+    }
+
+    function isUnclear(missing) {
+      return missing.length >= UNCLEAR_LIMIT;
+    }
+
+    // --- numbers and photo are one pair (F6) ---
+    // A reading is { bill, photo, readBy, missing }; photo is the exact picture
+    // that was sent for it (null for a PDF). `current` is the reading in the
+    // form, `waiting` an unclear one the person has not accepted yet.
+
+    // After a read: a clear reading replaces the current one, an unclear one waits.
+    function afterRead(readings, reading) {
+      if (isUnclear(reading.missing)) {
+        return { current: readings.current, waiting: reading };
+      }
+      return { current: reading, waiting: null };
+    }
+
+    // "Continue anyway": numbers and photo change together.
+    function acceptWaiting(readings) {
+      return readings.waiting ? { current: readings.waiting, waiting: null } : readings;
+    }
+
+    // Another photo was chosen, or a new read starts: the current pair stays.
+    function dropWaiting(readings) {
+      return { current: readings.current, waiting: null };
+    }
     // --- end of pure helpers ---
 
-    const uploadForm = document.getElementById("upload-form");
+    const STEP_IDS = ["step-1", "step-2", "step-3"];
+    const startButtons = document.getElementById("start-buttons");
+    const cameraInput = document.getElementById("camera-input");
+    const fileInput = document.getElementById("file-input");
+    const fileMessage = document.getElementById("file-message");
+    const continueButton = document.getElementById("continue-button");
+    const coverControls = document.getElementById("cover-controls");
+    const photoTools = document.getElementById("photo-tools");
+    const pdfNote = document.getElementById("pdf-note");
+    const smallPhoto = document.getElementById("small-photo");
+    const coverCanvas = document.getElementById("cover-canvas");
+    const boxStatus = document.getElementById("box-status");
+    const coveredTick = document.getElementById("covered-tick");
+    const notCovered = document.getElementById("not-covered");
+    const tickMessage = document.getElementById("tick-message");
     const readButton = document.getElementById("read-button");
     const statusLine = document.getElementById("status");
-    const correction = document.getElementById("correction");
+    const unclearBox = document.getElementById("unclear");
+    const unclearText = document.getElementById("unclear-text");
     const readBy = document.getElementById("read-by");
     const billForm = document.getElementById("bill-form");
     const checkButton = document.getElementById("check-button");
@@ -351,14 +712,17 @@
     const report = document.getElementById("report");
     const reportNote = document.getElementById("report-note");
     const usageDetails = document.getElementById("usage-details");
+    const noVariableRow = document.getElementById("no-variable-row");
     // Filled in by the server from the same setting it enforces.
     const maxUploadMb = "{{ max_upload_mb }}";
+    const maxUploadBytes = Number(maxUploadMb) * 1024 * 1024;
 
+    const EXTRACT_URL = "/api/v1/bills/extract";
     const CHECK_URL = "/api/v1/bills/check";
     const WAITING = "Reading your bill... this can take up to a minute.";
     const CHECKING = "Checking...";
     const STALE = "You changed a number. Check again.";
-    const PREVIOUS_FORM = "The form below is still your previous bill.";
+    const PREVIOUS_FORM = "Your previous numbers are still here.";
     const AI_NAMES = { gemini: "Google Gemini", claude: "Anthropic Claude" };
 
     // Each box of the form: [field name, label, kind]. The same lists build
@@ -451,23 +815,285 @@
     let reading = false;
     // A check is free, but a second click while waiting still sends nothing.
     let checking = false;
+    // What step 2 works with: { kind, pdfFile, picture, small, boxes }.
+    let chosen = null;
+    // Goes up with every chosen file, so a slow photo cannot replace a later one.
+    let choiceNumber = 0;
+    // The pair in the form and an unclear one that waits (see afterRead).
+    let readings = { current: null, waiting: null };
 
-    // --- reading the bill (F2) ---
+    // --- one step at a time (F6) ---
 
-    uploadForm.addEventListener("submit", async function (event) {
-      // Stop the browser from leaving the page to show raw JSON.
-      event.preventDefault();
-      if (reading) {
+    let currentStep = 1;
+
+    function showStep(number) {
+      currentStep = number;
+      STEP_IDS.forEach(function (id, index) {
+        document.getElementById(id).hidden = index + 1 !== number;
+      });
+      fileMessage.textContent = "";
+      updateContinueButton();
+      // Phone and screen reader users are taken to the new step.
+      document.getElementById(STEP_IDS[number - 1]).querySelector("h2").focus();
+    }
+
+    // The way back to corrected numbers without a second paid read.
+    function updateContinueButton() {
+      continueButton.hidden = reading || readings.current === null || currentStep > 2;
+    }
+
+    continueButton.addEventListener("click", function () { showStep(3); });
+    document.getElementById("back-to-1").addEventListener("click", function () { showStep(1); });
+    document.getElementById("back-to-2").addEventListener("click", function () { showStep(2); });
+
+    // --- step 1: choosing the bill ---
+
+    document.getElementById("camera-button").addEventListener("click", function () { cameraInput.click(); });
+    ["file-button", "other-photo", "other-file"].forEach(function (id) {
+      document.getElementById(id).addEventListener("click", function () { fileInput.click(); });
+    });
+    [cameraInput, fileInput].forEach(function (input) {
+      input.addEventListener("change", function () {
+        const file = input.files[0];
+        // Emptied at once: the input does not keep the original file, and
+        // choosing the same file again is noticed.
+        input.value = "";
+        if (file && !reading) {
+          choose(file);
+        }
+      });
+    });
+
+    async function choose(file) {
+      choiceNumber += 1;
+      const thisChoice = choiceNumber;
+      fileMessage.textContent = "Opening your file...";
+      const opened = await openFile(file);
+      if (thisChoice !== choiceNumber) {
+        return;  // another file was chosen, or a read started, meanwhile
+      }
+      if (!opened) {
+        fileMessage.textContent = "This picture can't be opened here. Please use a JPEG or PNG photo.";
         return;
+      }
+      chosen = opened;
+      readings = dropWaiting(readings);
+      showChosen();
+      showStep(2);
+    }
+
+    // A file -> what step 2 works with, or null if it cannot be opened.
+    // For a photo only its pixels are kept, turned the right way up; the
+    // original file is not part of the result, so nothing can send it later.
+    async function openFile(file) {
+      try {
+        const firstBytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+        if (isPdf(firstBytes)) {
+          return { kind: "pdf", pdfFile: file, picture: null, small: false, boxes: [] };
+        }
+        const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const small = Math.max(bitmap.width, bitmap.height) < SMALL_LONG_SIDE;
+        const picture = paintOnWhite(bitmap, fitSize(bitmap.width, bitmap.height, MAX_LONG_SIDE));
+        bitmap.close();
+        return { kind: "photo", pdfFile: null, picture: picture, small: small, boxes: [] };
+      } catch (error) {
+        return null;
+      }
+    }
+
+    // White first: a JPEG has no transparency, and a see-through PNG would turn black.
+    function paintOnWhite(source, size) {
+      const canvas = document.createElement("canvas");
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const brush = canvas.getContext("2d");
+      brush.fillStyle = "#fff";
+      brush.fillRect(0, 0, size.width, size.height);
+      brush.imageSmoothingQuality = "high";
+      brush.drawImage(source, 0, 0, size.width, size.height);
+      return canvas;
+    }
+
+    // --- step 2: covering ---
+
+    function showChosen() {
+      const isPhoto = chosen.kind === "photo";
+      photoTools.hidden = !isPhoto;
+      pdfNote.hidden = isPhoto;
+      smallPhoto.hidden = !chosen.small;
+      unclearBox.hidden = true;
+      statusLine.textContent = "";
+      draft = null;
+      if (isPhoto) {
+        coverCanvas.width = chosen.picture.width;
+        coverCanvas.height = chosen.picture.height;
+      }
+      boxesChanged("", true);
+    }
+
+    // After every change of the boxes. mayUncover: a box was removed, moved or
+    // resized, or this is another file, so the person must tick the box again.
+    function boxesChanged(words, mayUncover) {
+      if (mayUncover) {
+        coveredTick.checked = false;
+      }
+      tickMessage.textContent = "";
+      notCovered.hidden = !nothingCovered(chosen.kind, chosen.boxes.length);
+      const count = chosen.boxes.length;
+      boxStatus.textContent = (words ? words + " " : "") + (count === 1 ? "1 black box." : count + " black boxes.");
+      document.getElementById("undo-box").disabled = count === 0;
+      document.getElementById("remove-boxes").disabled = count === 0;
+      drawCover();
+    }
+
+    // What the person sees. The dashed line marks the last box (the one the
+    // keys move); it is only on the screen, never in the picture we send.
+    function drawCover() {
+      if (chosen.kind !== "photo") {
+        return;
+      }
+      const brush = coverCanvas.getContext("2d");
+      brush.drawImage(chosen.picture, 0, 0);
+      const shownBoxes = draft ? chosen.boxes.concat([draft]) : chosen.boxes;
+      paintBoxes(brush, shownBoxes);
+      const last = shownBoxes[shownBoxes.length - 1];
+      if (last) {
+        const line = Math.max(2, Math.round(Math.max(coverCanvas.width, coverCanvas.height) / 400));
+        brush.lineWidth = line;
+        brush.setLineDash([line * 4, line * 3]);
+        brush.strokeStyle = "#fff";
+        brush.strokeRect(last.x + line, last.y + line, Math.max(1, last.width - 2 * line), Math.max(1, last.height - 2 * line));
+      }
+    }
+
+    function paintBoxes(brush, boxes) {
+      brush.fillStyle = "#000";
+      boxes.forEach(function (box) { brush.fillRect(box.x, box.y, box.width, box.height); });
+    }
+
+    // Drawing with a finger, a pen or the mouse.
+    let dragStart = null;
+    let draft = null;
+
+    function pointOf(event) {
+      return toPicturePoint(event.clientX, event.clientY, coverCanvas.getBoundingClientRect(), coverCanvas);
+    }
+
+    coverCanvas.addEventListener("pointerdown", function (event) {
+      // A second finger is a zoom, not a box; only the left mouse button draws.
+      if (reading || !event.isPrimary || event.button !== 0) {
+        return;
+      }
+      dragStart = pointOf(event);
+      // The drag goes on when the finger leaves the photo.
+      coverCanvas.setPointerCapture(event.pointerId);
+    });
+    coverCanvas.addEventListener("pointermove", function (event) {
+      if (dragStart && event.isPrimary) {
+        draft = boxBetween(dragStart, pointOf(event), coverCanvas);
+        drawCover();
+      }
+    });
+    coverCanvas.addEventListener("pointerup", function (event) {
+      if (!dragStart || !event.isPrimary) {
+        return;
+      }
+      const box = boxBetween(dragStart, pointOf(event), coverCanvas);
+      dragStart = null;
+      draft = null;
+      if (box) {
+        chosen.boxes.push(box);
+        boxesChanged("Box added.", false);
+      } else {
+        boxesChanged("That was too small for a box. Drag from one corner to the other.", false);
+      }
+    });
+    // The browser took the drag over (e.g. a zoom with two fingers): no box.
+    coverCanvas.addEventListener("pointercancel", function () {
+      dragStart = null;
+      draft = null;
+      drawCover();
+    });
+
+    coverCanvas.addEventListener("keydown", function (event) {
+      const last = chosen.boxes.length - 1;
+      if (reading || dragStart || last < 0) {
+        return;
+      }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        removeLastBox();
+        return;
+      }
+      const changed = boxAfterKey(chosen.boxes[last], event.key, event.shiftKey, coverCanvas);
+      if (changed) {
+        event.preventDefault();  // the arrow keys would scroll the page
+        chosen.boxes[last] = changed;
+        boxesChanged(event.shiftKey ? "Box resized." : "Box moved.", true);
+      }
+    });
+
+    function removeLastBox() {
+      if (chosen.boxes.length > 0) {
+        chosen.boxes.pop();
+        boxesChanged("Box removed.", true);
+      }
+    }
+
+    document.getElementById("undo-box").addEventListener("click", removeLastBox);
+    document.getElementById("remove-boxes").addEventListener("click", function () {
+      chosen.boxes = [];
+      boxesChanged("All boxes removed.", true);
+    });
+    document.getElementById("add-box").addEventListener("click", function () {
+      chosen.boxes.push(middleBox(coverCanvas));
+      boxesChanged("Box added in the middle.", false);
+      coverCanvas.focus();
+    });
+    coveredTick.addEventListener("change", function () { tickMessage.textContent = ""; });
+
+    // The picture that is sent: a new JPEG with the boxes painted into its
+    // pixels, so nothing is left under them. A canvas knows no GPS or camera
+    // data, so those are gone too. null if it cannot be made small enough.
+    async function exportCovered() {
+      try {
+        const painted = paintOnWhite(chosen.picture, chosen.picture);
+        paintBoxes(painted.getContext("2d"), chosen.boxes);
+        for (const attempt of EXPORT_TRIES) {
+          const size = fitSize(painted.width, painted.height, attempt[0]);
+          const canvas = size.width === painted.width ? painted : paintOnWhite(painted, size);
+          const image = await new Promise(function (done) { canvas.toBlob(done, "image/jpeg", attempt[1]); });
+          if (image && image.size <= maxUploadBytes) {
+            return image;
+          }
+        }
+        return null;
+      } catch (error) {
+        return null;  // e.g. not enough memory on an old phone
+      }
+    }
+
+    // --- reading the bill (F2; from step 2 since F6) ---
+
+    readButton.addEventListener("click", async function () {
+      if (reading || !chosen) {
+        return;
+      }
+      tickMessage.textContent = tickProblem(coveredTick.checked);
+      if (tickMessage.textContent !== "") {
+        coveredTick.focus();
+        return;  // without the tick nothing is made and nothing is sent
       }
       reading = true;
       readButton.disabled = true;
-      // Remembered so that a read that builds no new form can give the
-      // person's corrected form back instead of hiding it for good.
-      const hadForm = !correction.hidden;
+      coverControls.disabled = true;
       // The form will hold another bill: a check still running is now old.
       readGeneration += 1;
-      correction.hidden = true;
+      choiceNumber += 1;  // a file still being opened comes too late
+      readings = dropWaiting(readings);
+      unclearBox.hidden = true;
+      fileMessage.textContent = "";
+      updateContinueButton();
       statusLine.textContent = WAITING;
       let newForm = false;
       try {
@@ -475,21 +1101,31 @@
       } finally {
         reading = false;
         readButton.disabled = false;
-        if (!newForm && hadForm) {
+        coverControls.disabled = false;
+        if (!newForm && readings.current !== null) {
           // Every case without a new form: no connection, a platform or
-          // server error, another company's bill, not a bill. The figures
-          // already typed are kept, and the message says whose they are.
-          correction.hidden = false;
-          statusLine.textContent = statusLine.textContent + " " + PREVIOUS_FORM;
+          // server error, another company's bill, not a bill, an unclear
+          // photo. The corrected numbers and their photo are still there.
+          statusLine.textContent = (statusLine.textContent + " " + PREVIOUS_FORM).trim();
         }
+        updateContinueButton();
       }
     });
 
     // True only when a new correction form was built from the reply.
     async function readBill() {
+      const covered = chosen.kind === "photo" ? await exportCovered() : null;
+      const part = fileToSend(chosen.kind, chosen.pdfFile, covered);
+      if (part === null) {
+        statusLine.textContent = "We couldn't make a small enough picture. Please choose another photo.";
+        return false;
+      }
+      const body = new FormData();
+      body.append("file", part.data, part.name);
+
       let response;
       try {
-        response = await fetch(uploadForm.action, { method: "POST", body: new FormData(uploadForm) });
+        response = await fetch(EXTRACT_URL, { method: "POST", body: body });
       } catch (error) {
         // No reply at all: the connection dropped, which can happen when a
         // very large file is refused before it has finished arriving.
@@ -512,7 +1148,8 @@
         statusLine.textContent = messageForError(response.status, reply);
         return false;
       }
-      return showReading(reply);
+      // covered is the very picture that was sent; step 3 shows this one.
+      return showReading(reply, covered);
     }
 
     function messageForError(status, reply) {
@@ -531,22 +1168,52 @@
       return "Something went wrong. Please try again.";
     }
 
-    function showReading(reply) {
+    function showReading(reply, photo) {
       if (reply.document_type === "other_bill") {
         statusLine.textContent = "This looks like another company's bill. This checker only reads K-Electric residential bills.";
         return false;
       }
       if (reply.document_type === "not_a_bill" || !reply.bill) {
-        statusLine.textContent = "This doesn't look like an electricity bill. Please upload a photo or PDF of your K-Electric bill.";
+        statusLine.textContent = "This doesn't look like an electricity bill. Please use a photo or PDF of your K-Electric bill.";
+        return false;
+      }
+      readings = afterRead(readings, {
+        bill: reply.bill, photo: photo, readBy: reply.read_by, missing: missingKeyFields(reply.bill),
+      });
+      if (readings.waiting !== null) {
+        statusLine.textContent = "";
+        unclearText.textContent = photo ? UNCLEAR_PHOTO : UNCLEAR_PDF;
+        unclearBox.hidden = false;
+        unclearText.focus();
         return false;
       }
       // Time-of-use and multi-month bills get the form too: a misread value
-      // can be corrected, and the refusal comes after "Check my bill".
-      statusLine.textContent = "Your bill has been read. Compare each number with your bill, correct any mistakes, then press Check my bill.";
-      readBy.textContent = "Read by: " + (AI_NAMES[reply.read_by] || reply.read_by);
-      buildForm(reply.bill);
-      correction.hidden = false;
+      // can be corrected, and the refusal comes with the result.
+      showCurrentReading();
       return true;
+    }
+
+    document.getElementById("retake-button").addEventListener("click", function () {
+      readings = dropWaiting(readings);
+      unclearBox.hidden = true;
+      showStep(1);
+    });
+    document.getElementById("use-anyway-button").addEventListener("click", function () {
+      if (readings.waiting !== null) {
+        readings = acceptWaiting(readings);
+        unclearBox.hidden = true;
+        showCurrentReading();
+      }
+    });
+
+    // The only place where the form gets new numbers: always the whole pair.
+    function showCurrentReading() {
+      const now = readings.current;
+      statusLine.textContent = "";
+      readBy.textContent = "Read by: " + (AI_NAMES[now.readBy] || now.readBy);
+      buildForm(now.bill);
+      markMissing(now.missing);
+      showStep(3);
     }
 
     // --- building the form ---
@@ -573,9 +1240,50 @@
       });
       Object.keys(ROW_LISTS).forEach(function (listName) {
         listBox(listName).replaceChildren();
-        (bill[listName] || []).forEach(function (values) { addRow(listName, values); });
+        let rows = bill[listName] || [];
+        if (listName === "meter_rows" && rows.length === 0) {
+          // The readings are needed, so there must be boxes to type them in.
+          rows = [ROW_LISTS.meter_rows.blank];
+        }
+        rows.forEach(function (values) { addRow(listName, values); });
         renumber(listName);
       });
+    }
+
+    // Marks the key boxes the AI could not fill (F6), in words and with a border.
+    function markMissing(missing) {
+      const meterRow = listBox("meter_rows").querySelector("[data-row]");
+      const variableRow = Array.from(listBox("charge_rows").querySelectorAll("[data-row]")).find(function (row) {
+        return row.querySelector('[data-field="kind"]').value === "variable";
+      });
+      noVariableRow.hidden = true;
+      missing.forEach(function (name) {
+        let input = document.getElementById("field-" + name);
+        if (name === "variable_amount") {
+          input = variableRow ? variableRow.querySelector('[data-field="amount"]') : null;
+          noVariableRow.hidden = Boolean(variableRow);
+        } else if (!input) {
+          input = meterRow.querySelector('[data-field="' + name + '"]');
+        }
+        if (input) {
+          const note = make("p", "Not read. Please fill it in from your bill.");
+          note.id = input.id + "-missing";
+          note.dataset.role = "missing";
+          input.parentElement.dataset.missing = "true";
+          input.parentElement.append(note);
+          input.setAttribute("aria-describedby", input.id + "-error " + note.id);
+        }
+      });
+    }
+
+    // The person is filling the box in: its mark is no longer needed.
+    function clearMissing(input) {
+      const note = document.getElementById(input.id + "-missing");
+      if (note) {
+        note.remove();
+        delete input.parentElement.dataset.missing;
+        input.setAttribute("aria-describedby", input.id + "-error");
+      }
     }
 
     // One labelled box with its own error line underneath.
@@ -686,6 +1394,9 @@
       button.addEventListener("click", function () {
         const listName = button.dataset.add;
         const row = addRow(listName, ROW_LISTS[listName].blank);
+        if (listName === "charge_rows") {
+          noVariableRow.hidden = true;
+        }
         renumber(listName);
         formChanged();
         row.querySelector("input, select").focus();
@@ -699,6 +1410,7 @@
       if (event && event.target && event.target.dataset && event.target.dataset.field) {
         // The person is fixing this box: its old message no longer applies.
         clearError(event.target);
+        clearMissing(event.target);
       }
       if (!report.hidden || checking) {
         hideReport();
@@ -805,7 +1517,7 @@
         if (usageDetails.contains(firstBad)) {
           usageDetails.open = true;  // a closed <details> would hide the box
         }
-        checkMessage.textContent = "Please correct the marked box, then press Check my bill again.";
+        checkMessage.textContent = "Please correct the marked box, then press the button again.";
         firstBad.focus();
         return null;
       }
@@ -987,6 +1699,10 @@
       block.append(source, make("p", "Rules as of " + formatDay(tariff.rules_as_of)));
       return block;
     }
+
+    // Last line on purpose: if anything above failed, the buttons stay hidden
+    // and nothing can be sent.
+    startButtons.hidden = false;
   </script>
 </body>
 </html>

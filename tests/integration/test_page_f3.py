@@ -220,27 +220,35 @@ def test_a_new_form_clears_any_old_message(script):
 
 def test_a_read_that_builds_no_form_gives_the_previous_form_back(script):
     # Fix of 25 Dec 2026: after a failed new upload the corrected form stayed hidden.
-    assert 'const PREVIOUS_FORM = "The form below is still your previous bill.";' in script
-    submit = script.split('uploadForm.addEventListener("submit"', 1)[1].split("\n    });", 1)[0]
-    assert "const hadForm = !correction.hidden;" in submit
-    assert "newForm = await readBill();" in submit
-    restore = submit.split("if (!newForm && hadForm) {", 1)[1].split("}", 1)[0]
-    assert "correction.hidden = false;" in restore
-    assert 'statusLine.textContent = statusLine.textContent + " " + PREVIOUS_FORM;' in restore
-    # It runs in "finally", so it also follows a reply that threw.
-    assert submit.index("} finally {") < submit.index("if (!newForm && hadForm) {")
+    # Since F6 the form is a step of its own: a failed read stays in step 2, says
+    # that the numbers are still there, and shows the button that leads to them.
+    assert 'const PREVIOUS_FORM = "Your previous numbers are still here.";' in script
+    click = script.split('readButton.addEventListener("click"', 1)[1].split("\n    });", 1)[0]
+    assert "newForm = await readBill();" in click
+    after = click.split("} finally {", 1)[1]  # "finally" also follows a reply that threw
+    restore = after.split("if (!newForm && readings.current !== null) {", 1)[1].split("}", 1)[0]
+    assert 'statusLine.textContent = (statusLine.textContent + " " + PREVIOUS_FORM).trim();' in restore
+    assert "updateContinueButton();" in after
+    # The read itself never touches the form or the pair in it.
+    assert "buildForm(" not in click and "readings.current = " not in script
+    shown = function_body(script, "function updateContinueButton(")
+    assert "continueButton.hidden = reading || readings.current === null || currentStep > 2;" in shown
 
 
 def test_only_a_new_form_counts_as_a_new_read(script):
     # readBill says true only through showReading, and showReading says true
-    # only after building the form; every other way out says false, so
-    # errors, another company's bill and "not a bill" all give the old form back.
+    # only after building the form; every other way out says false, so errors,
+    # another company's bill, "not a bill" and (since F6) an unclear photo all
+    # keep the old form.
     read_returns = re.findall(r"return[^;]*;", function_body(script, "async function readBill("))
-    assert set(read_returns) == {"return false;", "return showReading(reply);"}
-    assert len(read_returns) == 4
+    assert set(read_returns) == {"return false;", "return showReading(reply, covered);"}
+    assert len(read_returns) == 5  # no picture, no connection, platform reply, our error, a reading
     show = function_body(script, "function showReading(")
-    assert re.findall(r"return[^;]*;", show) == ["return false;", "return false;", "return true;"]
-    assert show.index("buildForm(reply.bill);") < show.index("return true;")
+    assert re.findall(r"return[^;]*;", show) == ["return false;"] * 3 + ["return true;"]
+    assert show.index("if (readings.waiting !== null) {") < show.index("showCurrentReading();")
+    assert show.index("showCurrentReading();") < show.index("return true;")
+    assert "buildForm(now.bill);" in function_body(script, "function showCurrentReading(")
+    assert script.count("buildForm(") == 2  # the function, and its only call
 
 
 def test_add_and_remove_count_as_changes(script):
