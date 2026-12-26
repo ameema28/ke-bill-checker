@@ -41,7 +41,8 @@ class Settings(BaseSettings):
     # Shown by /health. 0.3.0 = first Vercel deployment; 0.4.0 = AI reads the bill (F2);
     # 0.5.0 = correction form and arithmetic checks (F3).
     # 0.6.0 = official rate checks R1, R2 and expected vs charged (F4).
-    APP_VERSION: str = "0.6.0"
+    # 0.7.0 = the page in 4 steps, personal details covered in the browser (F6).
+    APP_VERSION: str = "0.7.0"
     # 4 MB (4 * 1024 * 1024). Vercel refuses request bodies over 4.5 MB with its
     # own reply before our code runs; 4 MB + 64 KB multipart room stays below
     # that, so users get our clear message instead (ADR-017).
