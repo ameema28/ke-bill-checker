@@ -51,7 +51,7 @@ Route and page: `app/api/bills.py`, `app/templates/index.html`. Integration test
 | 15 | On the live link, dev-01.png is read; the exact number of matching fields is recorded. Scoring rule (fixed before the first real call): every leaf field of the golden case counts, except `customer_type` and `installation_date`, which are not printed on the synthetic images; a non-null value in those two is listed separately as "invented". `previous_reading_date` is never scored (typed by the user) | manual + `tools/try_extract.py` |
 | 16 | All tests pass in CI, with no real AI call and no secret | CI |
 
-## F3 Correction form + arithmetic checks — FINAL (25 Dec 2026; decisions in ADR-019) — built 25 Dec 2026 (version 0.5.0); merged (PR #2) and live 25 Dec 2026; live checks 17, 18, 19, 21 passed, 20 postponed (docs/DEPLOY.md section 5)
+## F3 Correction form + arithmetic checks — FINAL (25 Dec 2026; decisions in ADR-019) — built 25 Dec 2026 (version 0.5.0); merged (PR #2) and live 25 Dec 2026; live checks 17, 18, 19, 21 passed, 20 done in part with 0.6.0 (docs/DEPLOY.md section 5)
 Route: `app/api/bills.py`; checks: `app/services/checks.py` (pure functions); page: `app/templates/index.html`. Slice 1 = API and checks, slice 2 = the page. Tests: `tests/unit/test_checks*.py`, `tests/unit/test_request_border.py`, `tests/integration/test_api_check.py`, `tests/integration/test_page_f3.py`.
 **US-3.1** As a KE customer, I want to fix any misread number before checking, so a reading mistake doesn't cause a false alarm.
 **US-3.2** As a KE customer, I want to see which sums on my bill agree, which are worth checking and which can't be checked, so I know where to look.
@@ -76,7 +76,7 @@ Route: `app/api/bills.py`; checks: `app/services/checks.py` (pure functions); pa
 | 16 | textContent / value only, never innerHTML. Labels are linked to inputs. Usable at 375 px without sideways page scroll | integration + manual |
 | 17 | No bill value, label or field content appears in our logs (the log test covers `/check`) | integration |
 
-## F4 Rate checks + expected vs charged — FINAL (25 Dec 2026; decisions in ADR-020) — built 25 Dec 2026 (version 0.6.0; slice 1 logic + API, slice 2 page); live checks pending (docs/DEPLOY.md 22–27)
+## F4 Rate checks + expected vs charged — FINAL (25 Dec 2026; decisions in ADR-020) — built 25 Dec 2026 (version 0.6.0; slice 1 logic + API, slice 2 page); merged (PR #3) and live as 0.6.0; live checks 22–27 passed 26 Dec 2026 (docs/DEPLOY.md section 5)
 Tariff file: `tariffs/ke_residential.yaml` (sources: `tariffs/SOURCES.md`); loader: `app/services/tariff.py`; checks: `app/services/rates.py` (pure functions); report: `app/services/checks.py` `run_checks`. Tests: `tests/unit/test_tariff.py`, `tests/unit/test_rates.py`, `tests/unit/test_checks_golden.py`, `tests/integration/test_api_check.py`. Slice marks: **S1** = slice 1, **S2** = slice 2.
 **US-4.1** As a KE customer, I want to see whether my per-unit rate and fixed charge match the official tariff, in rupees, so I know if they are worth asking about.
 **US-4.2** As a KE customer, I want to see which official document and date the comparison uses, so I can check it myself.

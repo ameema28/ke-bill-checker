@@ -22,7 +22,7 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
 | F1 | Web app, health check, upload checks, Docker, CI, deployment | deployed (24 Dec 2026) |
 | F2 | AI reads the numbers (Gemini, with Claude as fallback), cost log and daily cap | live (25 Dec 2026, version 0.4.0) |
 | F3 | Correction form, arithmetic checks, polite refusals | live (25 Dec 2026, version 0.5.0) |
-| F4 | Official rate checks, expected vs charged, report | built (25 Dec 2026, version 0.6.0); live after the merge |
+| F4 | Official rate checks, expected vs charged, report | live (26 Dec 2026, version 0.6.0) |
 | F5 | Complaint draft | planned |
 
 ## What works today
@@ -134,7 +134,7 @@ The app reads bills with paid AI keys from a public link, so spending is limited
   00:00 Pakistan time), new reads get 429 `daily_cap_reached` until midnight.
 - **Per minute:** at most `MAX_CALLS_PER_MINUTE` (default 10) AI calls start in any 60 seconds, for all users
   together. More get 429 `too_many_requests`.
-- **Per connection (Vercel firewall, planned):** at most 10 reads from one IP address in 10 minutes. Vercel
+- **Per connection (Vercel firewall, since 26 Dec 2026):** at most 10 reads from one IP address in 10 minutes. Vercel
   answers the 11th with its own 429 (not our JSON) before our code runs; the page says "Too many bills from
   this connection in a short time. Please wait 10 minutes and try again." Steps: `docs/DEPLOY.md` section 5.
 - Each call first **reserves** a row in the request log, in one short locked database transaction that
@@ -259,8 +259,8 @@ python tools/make_bill_images.py --split all --out eval/images
 - The whole file goes to the AI service, including any personal details printed on it. Only blacking them
   out before uploading stops that.
 - The cost cap and the per-minute limit are shared by everyone. A Vercel firewall rule (at most 10 reads per
-  connection in 10 minutes, steps in `docs/DEPLOY.md`) is planned to stop one person using up the day; until
-  Amy has added it, one person can. Its 429 is Vercel's, not our JSON; the page explains it.
+  connection in 10 minutes, `docs/DEPLOY.md` section 5) slows one person down, but someone who keeps reading
+  bills for hours can still use up the day. Its 429 is Vercel's, not our JSON; the page explains it.
 - The cap counts costs after each call. Calls still running are not counted yet, and a call that timed out
   has no known cost, so the real spend can go slightly over the cap.
 - Logged costs use paid-tier prices. On a free-tier key they overstate the real cost.
