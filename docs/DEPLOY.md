@@ -110,7 +110,7 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.6.0"}` (0.3.0 before F2, 0.4.0 before F3, 0.5.0 before F4); the `x-vercel-id` header mentions `sin1` |
+| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.7.0"}` (0.3.0 before F2, 0.4.0 before F3, 0.5.0 before F4, 0.6.0 before F6); the `x-vercel-id` header mentions `sin1` |
 | 2 | Open `https://<URL>/` in a browser | banner, privacy note (the F2 text from `docs/LEGAL_TEXT.md` since 0.4.0), "up to 4 MB" |
 | 3 | `curl.exe -F "file=@dev-01.jpg" https://<URL>/api/v1/bills/upload` (from `tools/make_bill_images.py`) | 200, `"accepted":true` |
 | 4 | A `.txt` file renamed to `.jpg` | 415 `unsupported_type` |
@@ -257,6 +257,32 @@ without its second variable row showed "We could not work out the difference in 
 a row is missing."; dev-03 with its rows swapped gave R1 OK; uploading a fake `.jpg` after a check gave our
 415 sentence plus "The form below is still your previous bill." with the form and its values still shown.
 The page width stayed 375 px in every step; the table fits without scrolling.
+
+**The page in 4 steps (from 0.7.0).** F6 needs no new variable and no migration; only the page changed. From this
+version on, the buttons in checks 10 to 27 have moved: **Read my bill** is in step 2, after the tick, and **Check my
+bill** is now **Yes, show my result** in step 3. Checks 28, 29, 30 and 31 each make at least **one** paid read.
+
+| # | Check | Expected |
+|---|---|---|
+| 28 | On a real phone, open the live link, tap **Take a photo** and photograph a printed or on-screen synthetic bill (`dev-01.png`). Cover something with a finger, tick the box, tap **Read my bill** | the phone's own camera opens; the photo is upright in step 2; a finger draws the box and two fingers zoom the page; step 3 opens with the numbers; no sideways scroll |
+| 29 | On a PC, choose `dev-01.png` and draw two boxes. First press **Read my bill** without the tick. Then open the browser's developer tools, tab **Network**, tick the box and press it again. Open the picture that was sent | without the tick: a message and no request; with it: exactly one request to `/extract`, file name `bill.jpg`, and the picture has the black boxes in it; step 3 shows the same covered picture |
+| 30 | Choose a PDF of a synthetic bill, tick and read | step 2 says that a PDF can't be covered and that the whole file is sent; the file name in the request is `bill.pdf`; step 3 says "Compare with your PDF." |
+| 31 | Take a very blurred or half-covered photo of a synthetic bill and read it | "This photo is hard to read. …" with **Take a new photo** and **Continue anyway**. If the AI still finds more than 5 of the 8 key numbers, step 3 opens instead; cover more of the bill and repeat |
+| 32 | From check 29 press **Yes, show my result**. Then **Fix a number**, open "All other numbers", change Taxes and Duties, and press it again | first "We found nothing to question." with difference 0.00; then "… to look at." with the open "Worth checking" checks; "See all 9 checks" opens the table; the source link, "Rules as of 25 Dec 2026" and the notes are visible; the request log has **no** new row |
+
+### Page check results (0.7.0)
+
+| # | Check | Result |
+|---|---|---|
+| 28 | Phone camera | not yet run |
+| 29 | Covered photo | not yet run |
+| 30 | PDF | not yet run |
+| 31 | Unclear photo | not yet run |
+| 32 | Result | not yet run |
+
+Before the merge, the page was run by a script in headless Chrome, 375 px wide with touch and 1280 px wide with a mouse,
+against the app on this PC with the fake AI from the tests (no key, no database, not the live link): 75 of 75 checks
+passed at each width on 26 Dec 2026. That is not a real phone and not the live link.
 
 ### Vercel firewall rule: at most 10 reads per connection in 10 minutes — done by Amy: 26 Dec 2026
 

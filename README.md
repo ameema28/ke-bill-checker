@@ -14,7 +14,7 @@ Most people cannot tell whether the arithmetic adds up or whether the official r
 
 ## Planned flow
 
-Upload a bill → AI reads the numbers → you correct them → plain Python checks them → plain-language report
+Photo or PDF of a bill → you cover your personal details → AI reads the numbers → you correct them → plain Python checks them → plain-language report
 ("OK / Worth checking / Can't check") → optional complaint draft for flagged items only.
 
 | Feature | What it adds | Status |
@@ -23,26 +23,45 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
 | F2 | AI reads the numbers (Gemini, with Claude as fallback), cost log and daily cap | live (25 Dec 2026, version 0.4.0) |
 | F3 | Correction form, arithmetic checks, polite refusals | live (25 Dec 2026, version 0.5.0) |
 | F4 | Official rate checks, expected vs charged, report | live (26 Dec 2026, version 0.6.0) |
-| F5 | Complaint draft | planned |
+| F6 | The page in 4 steps, personal details covered in the browser | built (26 Dec 2026, version 0.7.0), not live yet |
+| F5 | Complaint draft | planned, after F6 |
 
 ## What works today
 
-- A page where you upload a JPEG, PNG or PDF of your bill (up to 4 MB) and press **Read my bill**. An AI
-  service reads the billing figures, and the page shows them in a **form you can correct**: bill details,
-  meter rows, charge and tax rows (rows can be added and removed), totals, and the usage history (folded
-  away). A box the AI could not fill stays empty, never 0. Amounts show 2 decimals (12020.24, no commas
-  inside a box); rates show at least 2 and up to 4 decimals (33.10, 0.5194), so no printed digit is lost;
-  units and readings show as read. You may type commas and spaces ("12,020.24"); text that is not a number
-  gets a message next to its box and nothing is sent.
-- **Check my bill** sends the corrected figures to our server, which runs the arithmetic checks A1–A5, M1
-  and M2 in plain Python (no AI call, nothing saved) and shows a report under the form: warnings first, in
-  words as well as colour (OK / Worth checking / Can't check), with the numbers on the bill and our sum.
-  "Worth checking" always says that a number may have been misread and asks you to compare it with your
-  bill first. Change any number and the old report disappears; checking again needs no new upload.
+The page has 4 steps, one on the screen at a time. **Back** never loses the numbers you corrected:
+
+1. **Add your bill.** "Take a photo" opens the phone's own camera; "Choose a file" takes a JPEG, PNG or PDF.
+   There are three tips for a good photo and a made-up example.
+2. **Cover your personal details.** You draw black boxes on the photo with a finger, the mouse or the keyboard.
+   The boxes are painted into a **new picture, and only that picture is sent**: the original photo never leaves
+   your device, and its GPS and camera data are not sent either. Nothing is sent before you tick the box "I
+   covered my personal details, or I agree that what is visible is sent to the AI service." A PDF can't be
+   covered here; the page says so and suggests a screenshot instead.
+3. **Compare a few numbers.** The page shows the picture that was sent next to five key numbers: bill month,
+   previous and current reading, units, and the amount payable within the due date. All other numbers are in a
+   closed block that you can open and correct; they are used in the checks too, open or closed. If something does not fit
+   together, a line says so and "Show me" opens the right place. If too many key numbers are missing, the page
+   asks for a better photo.
+4. **Your result.** One sentence first ("We found nothing to question.", "1 thing to look at." or "We could not
+   check everything."), then what you were charged, what the official rates give and the difference, then the
+   checks that are "Worth checking". Anything that could not be checked is named, never hidden. "See all 9 checks"
+   opens the details.
+
+More about how it works:
+
+- An AI service reads the billing figures. A box the AI could not fill stays empty, never 0. Amounts show 2
+  decimals (12020.24, no commas inside a box); rates show at least 2 and up to 4 decimals (33.10, 0.5194), so
+  no printed digit is lost; units and readings show as read. You may type commas and spaces ("12,020.24"); text
+  that is not a number gets a message next to its box and nothing is sent.
+- **Yes, show my result** sends the corrected figures to our server, which runs the arithmetic checks A1–A5,
+  M1 and M2 in plain Python (no AI call, nothing saved). "Worth checking" always says that a number may have
+  been misread and asks you to compare it with your bill first. After a correction you can check again without
+  a new upload.
 - **Official rate checks (F4):** R1 compares each per-unit rate (and its units) and R2 the fixed charge per
   kW (and its kW) with the official K-Electric tariff, S.R.O. 279(I)/2026 Annex-C, for bill months Apr-26
-  to Dec-26. Under the result the page shows a small table **Charged / Official rate / Difference** for the
-  fixed charges, the variable charges and their total, in rupees. When the difference is more than Rs 1,
+  to Dec-26. With the result the page shows the charged total, the total at official rates and the
+  difference in rupees; the closed block has a table **Charged / Official / Difference** for the fixed charges,
+  the variable charges and their total. When the difference is more than Rs 1,
   an **estimate** of the taxes on it is shown, worked out with the share of taxes on your bill. The source
   is a link to the official PDF, with "Rules as of" the date we last compared our copy with it. A
   "Worth checking" here says the number is different from the official table we loaded and may have
@@ -88,6 +107,7 @@ The file type is decided by the file's first bytes, not by its name. Errors alwa
 This is the text the page shows (from [docs/LEGAL_TEXT.md](docs/LEGAL_TEXT.md)):
 
 **What happens to your bill**
+
 - To read your bill, we send the whole image or PDF to an AI service: Google Gemini, or Anthropic Claude if
   Gemini is down. That includes anything printed on it, such as your name and account number. That
   service's own data policy applies (link in the README).
@@ -99,7 +119,11 @@ This is the text the page shows (from [docs/LEGAL_TEXT.md](docs/LEGAL_TEXT.md)):
   contains numbers or text from your bill.
 - Please don't upload anyone else's bill without their permission.
 
-Above the correction form the page also says:
+Since 0.7.0 the page also says, above its buttons: "Cover your personal details first. Only the covered picture is
+sent to the AI service. We never save your bill." So for a photo, "the whole image" above means the covered picture.
+A PDF is sent whole, as it is.
+
+With the numbers the page also says:
 
 - Your corrections are sent to our server for the checks and are not saved.
 - We compare the per-unit rate and the fixed charge with the official tariff. Other charges and taxes are only checked as sums.
@@ -117,7 +141,7 @@ Above the correction form the page also says:
   (normally deleted within 30 days).
 
 Summaries checked on 25 Dec 2026. The linked pages are what counts. This is the main reason the page asks
-you to black out your personal details before uploading.
+you to cover your personal details before anything is sent.
 
 Also:
 
@@ -201,8 +225,8 @@ python -m pytest -v
 
 The tests make no network calls and no real AI call: the AI services are replaced by scripted fakes. The
 tests in `tests/postgres` need a local throwaway Postgres (`TEST_DATABASE_URL`). Without one they skip;
-in CI they run against a `postgres:18` service, the same major version as Neon. The page's number and
-month helpers are run with Node (`tests/integration/test_page_f3.py`); without Node they skip on a PC,
+in CI they run against a `postgres:18` service, the same major version as Neon. The page's own
+helper functions are run with Node (`tests/integration/test_page_f3.py`, `f4` and `f6`); without Node they skip on a PC,
 and in CI (`NODE_TESTS_REQUIRED=1`) a missing Node is a failure.
 
 ## Project structure
@@ -214,7 +238,7 @@ app/            the application
   models/       request and reply shapes (api.py) and database tables (db.py: request_log)
   services/     upload rules, extraction chain, AI adapters, prices, request log and limits, checks,
                 tariff file (tariff.py) and rate checks (rates.py)
-  templates/    the HTML page (correction form and report)
+  templates/    the HTML page (4 steps: add, cover, compare, result)
   schemas.py    the bill fields the AI extracts (no personal fields)
 migrations/     database changes (Alembic), run by hand, never by the app
 tests/          unit, integration and Postgres tests
@@ -275,8 +299,15 @@ python tools/make_bill_images.py --split all --out eval/images
   (small dues like −0.45 are common because people pay whole rupees). With larger dues that part says
   "Can't check", because we have not confirmed how earlier dues are added, and the result is "incomplete".
 - The checks allow a difference of up to Rs 1 (or 1 unit), because KE rounds lines and some totals.
-- The whole file goes to the AI service, including any personal details printed on it. Only blacking them
-  out before uploading stops that.
+- The page cannot tell whether you covered everything. What is still visible in the photo goes to the AI service.
+- A PDF can't be covered on the page. The whole file goes to the AI service, with everything printed on it. A
+  screenshot of the bill can be covered.
+- "This photo is hard to read" only counts key numbers that are **missing**. It cannot notice a number that was
+  misread with confidence, so please compare the numbers with your bill.
+- Since 0.7.0 the page sends photos as a new JPEG. The dev and held-out runs used PNG images sent directly, so
+  this step is not part of those results.
+- The page needs JavaScript. Without it nothing can be sent, on purpose.
+- The new page was tested in Chrome on a PC at phone and desktop width, not yet on a real phone.
 - The cost cap and the per-minute limit are shared by everyone. A Vercel firewall rule (at most 10 reads per
   connection in 10 minutes, `docs/DEPLOY.md` section 5) slows one person down, but someone who keeps reading
   bills for hours can still use up the day. Its 429 is Vercel's, not our JSON; the page explains it.

@@ -80,7 +80,10 @@ The held-out set is never run again. Claude never runs `run_eval.py read` and ne
 Prompt, model, extraction chain, checks and tariff are frozen since eval-v1. Ask Amy before changing any of them.
 Order changed on 26 Dec 2026: F6 (the new page in 4 steps, ADR-022) comes now, then F5 (complaint draft), then
 README, screenshots and demo. More real bills are tested by hand on the new page (docs/EVALUATION.md section 4).
-F6 is being built on branch feat/f6-page (0.7.0): only the page changes, no frozen file.
+F6 is built on branch feat/f6-page (0.7.0), not merged and not live yet: only the page and APP_VERSION changed, no
+frozen file. Page tests in tests/integration/test_page_f6.py; a script drove headless Chrome at 375 and 1280 px with the
+fake AI. Live checks 28-32 (docs/DEPLOY.md, real phone included) are not yet run. The page sends photos as a new JPEG, which
+is not part of the dev and held-out results. Next: F5.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
