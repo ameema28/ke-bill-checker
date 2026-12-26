@@ -44,5 +44,19 @@ When a tariff was used but the rupee comparison could not be made: "We could not
 The estimate line always starts with "Estimate:". A negative difference keeps its minus sign; no word such as "undercharged" is added.
 Since F4 slice 1 the API adds this sentence to R1's message whenever the tariff was used (Amy's choice, 25 Dec 2026), so the page shows it under R1 without a duplicate: "We use the word Protected as printed on the bill. We do not check whether you qualify."
 
+## The page in 4 steps (F6, shown from 0.7.0)
+Text approved 26 Dec 2026 (ADR-022). The F2 privacy note above stays word for word, in the closed block "What happens to your bill". A test compares every line below with the page (`tests/integration/test_page_f6.py`).
+
+- Cover your personal details first. Only the covered picture is sent to the AI service. We never save your bill.
+- I covered my personal details, or I agree that what is visible is sent to the AI service.
+- You have not covered anything yet.
+- A PDF can't be covered here. The whole file is sent to the AI service, with everything printed on it.
+- This page needs JavaScript to cover your personal details before anything is sent. Without JavaScript nothing can be sent.
+- The numbers add up, and your unit rate and fixed charge match the official rates.
+- First compare these numbers with your bill. If they are right, you can ask K-Electric about them.
+- Based on the numbers you confirmed.
+
+Where each line stands: the first above the buttons of step 1; the second is the tick box that is needed before "Read my bill"; the third next to it while a photo has no black box; the fourth in step 2 for a PDF; the fifth only when JavaScript is off; the last three with the result (the last one under every report, together with the F4 lines, not under a refusal).
+
 ## Complaint draft note (F5)
 This draft lists only the items our checks flagged. Review it before sending. The app never sends anything for you.

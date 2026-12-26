@@ -243,3 +243,28 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   - The limit is checked between cases, not inside one. With at most 10,000 input tokens per try (an image and our prompt stay far below that) the reserve covers the worst case.
   - Gemini's price doubles on 1 Jan 2027 (Karachi time), and so do the expected cost and most of the reserve. The default limit of $0.25 would then stop a 15-case run early; use `--max-cost-usd 0.50`.
   - The guards protect against mistakes, not against someone who wants to cheat: files and history can be edited.
+
+## ADR-022 The page in 4 steps, with covering in the browser — 26 Dec 2026 — Accepted (updates ADR-003, ADR-019, ADR-020)
+- **Context:** until 0.6.0 the page asked people to black out personal details themselves and then sent the original photo. It showed about 40 boxes at once and nine checks. The held-out result belongs to tag `eval-v1`, so the prompt, the models, the checks and the API must stay as they are; only the page may change.
+- **Options and decisions:**
+  1. **Where personal details are covered.**
+     - *In the browser (chosen).* The person draws black boxes on a canvas. The boxes are painted into the pixels and only that new JPEG is sent, so the uncovered photo never leaves the phone. GPS and camera data are gone too, because the original file is not sent.
+     - Covering on our server. The photo would already have been sent. Rejected.
+     - Automatic detection of personal details. One missed number would be a false promise. Rejected.
+  2. **"This photo is hard to read".**
+     - *Our own rule on empty fields (chosen).* If 3 or more of 8 key fields are missing, the page asks for a new photo, and the person may go on anyway. It is a pure function, costs nothing and can be tested. It cannot notice a number that was misread with confidence.
+     - Asking the AI how clear the photo is. That changes the prompt, and the held-out result would no longer describe the app. Rejected.
+  3. **Taking the photo.**
+     - *The phone's own camera through a file input with `capture` (chosen).* No permission question from us, no extra code, and the camera app people know.
+     - A live camera view inside the page. Needs a camera permission and much more code, for no benefit here. Rejected.
+- **How it is built:**
+  - `fileToSend(kind, pdfFile, coveredImage)` is the only way to a request. A photo without a covered image gives null, so the original cannot be sent by a mistake elsewhere. There is no form around the file inputs, so a browser without JavaScript cannot post the photo either.
+  - Numbers and photo are one pair: step 3 shows the exact image that was sent for the numbers in the form. A new photo, a failed read or an unclear reading does not change the pair.
+  - The automatic check after a read is only a hint. It never blocks the button for the result, and a late reply is dropped.
+  - The two parts of a meter row (key numbers above, register and MDI below) are linked by a fixed row id, so removing a row can never mix two rows.
+- **Consequences:**
+  - A PDF cannot be covered here. The page says so and offers a screenshot instead.
+  - Since 0.7.0 photos reach the AI as a new JPEG of at most 2600 px. The dev and held-out runs used PNG images sent directly, so this step is not part of those results (docs/EVALUATION.md, limits).
+  - The page needs JavaScript. Without it nothing can be sent, on purpose.
+  - Whether everything personal is really covered is up to the person; the page cannot check it, and the tick box says so.
+  - ADR-003 listed covering in the browser as a stretch goal; ADR-019 described one long form; ADR-020 showed the table directly under the result. This entry replaces those three points only.
