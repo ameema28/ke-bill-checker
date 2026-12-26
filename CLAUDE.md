@@ -73,12 +73,12 @@ M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) went live as 
 Live checks 17, 18, 19, 21 passed; 20 (phone) done in part with 0.6.0.
 M4 (F4: R1-R2, tariff file tariffs/ke_residential.yaml, expected vs charged, ADR-020) is merged and
 live as 0.6.0: live checks 22-27 passed, the Vercel firewall rule is on (26 Dec 2026).
-M5 (the evaluation, E1 + ADR-021, docs/EVALUATION.md) is in progress on feat/m5-eval: slice 1 (method,
-tools/eval_score.py, tools/run_eval.py read + score) is done. The dev run is done (26 Dec 2026, commit
-2602c56, eval/results/dev-run1.*): no field differences on 15 clean synthetic images, not blind, no fix
-needed. The held-out set is not run yet. Next, only when Amy says so: merge, real bills on the live page,
-tag eval-v1, held-out once, results into the docs. Claude never runs `run_eval.py read` and never opens a real "ho-" case. Merge with a merge commit,
-never squash. F5 comes after M5.
+M5 (the evaluation, E1 + ADR-021, docs/EVALUATION.md) is merged (PR #4). Synthetic images only, 26 Dec 2026:
+dev (not blind, commit 2602c56) 1251 of 1251 fields, 8 of 8 errors caught, 0 of 91 false alarms; held-out
+(read once at tag eval-v1 = 8d66ede) 1261 of 1261 fields, 8 of 8 errors caught, 0 of 91 false alarms.
+The held-out set is never run again. Claude never runs `run_eval.py read` and never opens a real "ho-" case.
+Prompt, model, extraction chain, checks and tariff are frozen since eval-v1. Ask Amy before changing any of them.
+Next: more real bills by hand on the live page (docs/EVALUATION.md section 4), then F5.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history

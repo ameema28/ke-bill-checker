@@ -232,16 +232,24 @@ Golden set v1 has 30 synthetic cases (15 dev / 15 held-out). It was written befo
 frozen by SHA-256: a test fails if the file changes. Corrections made before the freeze are recorded in
 [docs/DECISIONS.md](docs/DECISIONS.md) (ADR-005).
 
-**Dev run done, held-out set not run yet** (milestone M5). On 26 Dec 2026 the app's AI chain read the 15 dev
-bills: 1251 of 1251 fields matched, 8 of 8 planted errors were caught, and 0 of 91 correct checks gave a false
-alarm. These are clean synthetic images, and the dev set is not blind: it may be used to improve the app. So this
-does not say how well the app reads real bills. The method was written down before the first run; method,
-results and limits: [docs/EVALUATION.md](docs/EVALUATION.md). Treat every number the app shows as "to be
-compared with your bill".
+Results of 26 Dec 2026 on **synthetic images only**. The readings went into the checks without any correction:
+
+| | Dev (used for tuning, not blind) | Held-out (read once, at tag `eval-v1`) |
+|---|---|---|
+| Fields matching | 1251 of 1251 | 1261 of 1261 |
+| Planted errors caught | 8 of 8 | 8 of 8 |
+| False alarms | 0 of 91 | 0 of 91 |
+| Overall result right | 11 of 11 | 11 of 11 |
+| Unsupported bills refused correctly | 4 of 4 | 4 of 4 |
+
+The held-out result belongs to the version tagged `eval-v1`. Both sets are clean images with the same drawn
+layout, so this does not say how well the app reads real bills, photos or other layouts. The method was written
+down before the first run; method, full results, limits and an honesty note:
+[docs/EVALUATION.md](docs/EVALUATION.md). Treat every number the app shows as "to be compared with your bill".
 
 `tools/run_eval.py read` reads the golden bills through the app's own AI chain (real, paid calls, with a cost
 limit) and saves every reading. `tools/run_eval.py score <file>` scores a saved file, free and as often as you
-like: fields and checks separately, always as "x of n". The held-out set is read once, at a git tag.
+like: fields and checks separately, always as "x of n". The held-out set was read once and is not read again.
 
 To draw the synthetic bill images (git ignores them):
 
@@ -251,9 +259,11 @@ python tools/make_bill_images.py --split all --out eval/images
 
 ## Known limitations
 
-- The AI can misread a number. So far it has been measured only on 15 clean synthetic dev images, not on
-  the held-out set, phone photos or other layouts (see Evaluation). The form lets you correct it; the checks
-  only see the numbers in the form.
+- The AI can misread a number. It was measured only on 30 clean synthetic images with one drawn layout, not
+  on phone photos or other layouts (see Evaluation). The form lets you correct it; the checks only see the
+  numbers in the form.
+- On a small bill a misread digit can change an amount by less than Rs 1, so the checks can still say OK.
+- Gemini read every bill in the evaluation, so how well the Claude fallback reads is not measured.
 - Only the per-unit rate and the fixed charge are compared with the official tariff (S.R.O. 279(I)/2026,
   bill months Apr-26 to Dec-26). FCA, adjustments, PHL and taxes are only checked as sums. Bills outside
   those months, lifeline, time-of-use, 5 kW and above, and protected bills above 200 units get "Can't

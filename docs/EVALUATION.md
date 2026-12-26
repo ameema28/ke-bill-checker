@@ -91,29 +91,36 @@ fallback reads.
 
 ## 3. Held-out results (read once at tag eval-v1)
 
+Files: `eval/results/heldout-v1.json` (every reading) and `eval/results/heldout-v1.md` (the full report).
+
 | Measure | Result |
 |---|---|
-| Date, commit, prompt version | not yet run |
-| Fields matching | not yet run |
-| Printed fields matching | not yet run |
-| Errors caught | not yet run |
-| Missed errors (OK / Can't check / no result) | not yet run |
-| False alarms | not yet run |
-| Not checked (Can't check / no result) | not yet run |
-| Right row named | not yet run |
-| Overall result right | not yet run |
-| Refusals right | not yet run |
-| Bills read by Gemini / Claude / no result | not yet run |
-| Median and maximum time per call | not yet run |
-| Known cost, tries with unknown cost | not yet run |
+| Date, commit, prompt version | 26 Dec 2026, 8d66ede = tag eval-v1 (clean tree), extract-v1 |
+| Fields matching | 1261 of 1261 |
+| Printed fields matching | 1169 of 1169 |
+| Errors caught | 8 of 8 |
+| Missed errors (OK / Can't check / no result) | 0 / 0 / 0 of 8 |
+| False alarms | 0 of 91 |
+| Not checked (Can't check / no result) | 0 / 0 of 91 |
+| Right row named | 3 of 3 |
+| Overall result right | 11 of 11 |
+| Refusals right | 4 of 4 |
+| Bills read by Gemini / Claude / no result | 15 / 0 / 0 |
+| Median and maximum time per call | 9.5 s and 14.6 s |
+| Known cost, tries with unknown cost | $0.062340, 0 |
 
-## 4. Real bills (n real bills, checked by hand, not an accuracy figure)
+15 calls, no retry, no invented value, no interrupted attempt. Claude was not needed in this run either, so the
+fallback's reading is not measured.
+
+## 4. Real bills (1 real bill, not an accuracy figure)
 
 Read on the live page by Amy. This table never holds a rupee amount, reading, name or number from a bill.
 
 | Bill no. | Month | Type (protected / unprotected / time-of-use) | Photo or PDF | Boxes I had to correct (count and field names) | Result after correction | Note |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 1 | Sep-26 | protected | phone photo with personal details covered | none | OK | Only the numbers shown in the report were compared with the photo, by an AI assistant from the picture. Usage history, dates and balances were not compared. Probably one of the bills the layout notes were written from. |
+
+More real bills will be tested after the held-out run and marked as such.
 
 ## 5. Limits
 
@@ -124,6 +131,8 @@ Read on the live page by Amy. This table never holds a rupee amount, reading, na
 - The AI can answer differently each time. One run is one sample.
 - A planted error can count as caught when a misread caused the warning, so the field differences must be read too.
 - The slowest dev read took 15.6 s; one try stops at 20 s.
+- Both sets use the same drawn layout, so the held-out result says little about other layouts or photos.
+- On a small bill a misread digit can change an amount by less than Rs 1, so the checks can still say OK.
 - 0 mistakes in a small set does not mean 0 risk.
 
 ## 6. Honesty note
