@@ -208,7 +208,7 @@ Run on the live link on 25 Dec 2026, after the merge of PR #2.
 | 17 | dev-01, no changes | Passed. "Result: OK", all 7 checks agree |
 | 18 | Changed reading, check again | Passed. The current reading was typed as 428901 (a typo for 42901): A1 "Worth checking" first, our sum 386,260, bill 250; the other 6 checks OK; no new AI call |
 | 19 | dev-07 | Passed. A4 first, the charge rows differ by 250.00; the other 6 checks OK |
-| 20 | Phone | postponed |
+| 20 | Phone | Done on the phone with 0.6.0 (check 26): dev-01, all checks agree. Editing a value and checking again on the phone was not reported |
 | 21 | Each log line once | Passed. Each `extraction_call` line appears once |
 
 The first 5 live reads on 25 Dec 2026 cost $0.022503 in total (from `request_log`); check 17 was a 6th
@@ -235,14 +235,16 @@ and 25 each make **one** paid read; checking itself is free.
 
 ### Official rate check results (0.6.0)
 
+Run on the live link after the merge of PR #3; reported by Amy on 26 Dec 2026.
+
 | # | Check | Result |
 |---|---|---|
-| 22 | dev-01, no changes | not yet run |
-| 23 | Bill month Jan-27 | not yet run |
-| 24 | dev-09 | not yet run |
-| 25 | dev-03, protected | not yet run |
-| 26 | Phone | not yet run |
-| 27 | Logs hold no rate or label | not yet run |
+| 22 | dev-01, no changes | Passed. All 9 checks agree |
+| 23 | Bill month Jan-27 | Passed. The rates can't be checked |
+| 24 | dev-09 | Passed. R1 first, 36.46 against 33.10; charged 9,465.00, official 8,625.00, difference 840.00; estimate 163.80 |
+| 25 | dev-03, protected | Passed |
+| 26 | Phone | Passed. dev-01: all checks agree; dev-09: same numbers as check 24, the table fits the screen |
+| 27 | Logs hold no rate or label | Passed. Nothing found in the logs |
 
 Before the merge, the page was run by hand in headless Chrome at 375 px against the app on this PC, started
 with no AI key and no database (so no read could reach an AI service). A read was simulated by giving the
@@ -256,7 +258,7 @@ a row is missing."; dev-03 with its rows swapped gave R1 OK; uploading a fake `.
 415 sentence plus "The form below is still your previous bill." with the form and its values still shown.
 The page width stayed 375 px in every step; the table fits without scrolling.
 
-### Vercel firewall rule: at most 10 reads per connection in 10 minutes — done by Amy: not yet
+### Vercel firewall rule: at most 10 reads per connection in 10 minutes — done by Amy: 26 Dec 2026
 
 The daily cap and the per-minute limit count all users together. This rule stops one connection from using
 up the day. It runs in Vercel before our code, so a refused request costs nothing and reaches no AI service.
@@ -272,8 +274,9 @@ The dashboard's names may differ slightly from the ones below.
 7. Test without paying for reads: send 11 fake files (a `.txt` renamed to `.jpg`, refused with 415 before any
    AI call) to `/api/v1/bills/extract` from one connection within 10 minutes. Requests 1–10 get our 415; the
    11th gets Vercel's 429, which is not our JSON. On the page, a read refused this way shows "Too many bills
-   from this connection in a short time. Please wait 10 minutes and try again." Write the result here and
-   change "not yet" above to the date.
+   from this connection in a short time. Please wait 10 minutes and try again."
+
+**Result (26 Dec 2026):** 11 fake files from one connection got 415 ten times, then 429. No AI call was made.
 
 ## 6. Database migrations (from M2)
 

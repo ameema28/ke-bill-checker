@@ -1,1 +1,3 @@
 eval/golden_set_v1.json -text
+# Result files keep the same line endings on Windows and in CI.
+eval/results/* text eol=lf

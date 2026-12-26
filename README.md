@@ -22,7 +22,7 @@ Upload a bill → AI reads the numbers → you correct them → plain Python che
 | F1 | Web app, health check, upload checks, Docker, CI, deployment | deployed (24 Dec 2026) |
 | F2 | AI reads the numbers (Gemini, with Claude as fallback), cost log and daily cap | live (25 Dec 2026, version 0.4.0) |
 | F3 | Correction form, arithmetic checks, polite refusals | live (25 Dec 2026, version 0.5.0) |
-| F4 | Official rate checks, expected vs charged, report | built (25 Dec 2026, version 0.6.0); live after the merge |
+| F4 | Official rate checks, expected vs charged, report | live (26 Dec 2026, version 0.6.0) |
 | F5 | Complaint draft | planned |
 
 ## What works today
@@ -134,7 +134,7 @@ The app reads bills with paid AI keys from a public link, so spending is limited
   00:00 Pakistan time), new reads get 429 `daily_cap_reached` until midnight.
 - **Per minute:** at most `MAX_CALLS_PER_MINUTE` (default 10) AI calls start in any 60 seconds, for all users
   together. More get 429 `too_many_requests`.
-- **Per connection (Vercel firewall, planned):** at most 10 reads from one IP address in 10 minutes. Vercel
+- **Per connection (Vercel firewall, since 26 Dec 2026):** at most 10 reads from one IP address in 10 minutes. Vercel
   answers the 11th with its own 429 (not our JSON) before our code runs; the page says "Too many bills from
   this connection in a short time. Please wait 10 minutes and try again." Steps: `docs/DEPLOY.md` section 5.
 - Each call first **reserves** a row in the request log, in one short locked database transaction that
@@ -218,10 +218,11 @@ app/            the application
   schemas.py    the bill fields the AI extracts (no personal fields)
 migrations/     database changes (Alembic), run by hand, never by the app
 tests/          unit, integration and Postgres tests
-tools/          synthetic bill images, golden set fix scripts, try_extract (one real read, by hand)
-eval/           golden set and its SHA-256
+tools/          synthetic bill images, golden set fix scripts, try_extract (one real read, by hand),
+                run_eval (the evaluation: read, score) and eval_score (its scoring functions)
+eval/           golden set and its SHA-256; results/ holds the evaluation runs (synthetic bills only)
 tariffs/        the official tariff (ke_residential.yaml) and where every rate comes from (SOURCES.md)
-docs/           requirements, decisions, bill layout, legal text, deployment
+docs/           requirements, decisions, evaluation, bill layout, legal text, deployment
 vercel.json     Vercel region and files left out of the deployed function
 ```
 
@@ -231,9 +232,16 @@ Golden set v1 has 30 synthetic cases (15 dev / 15 held-out). It was written befo
 frozen by SHA-256: a test fails if the file changes. Corrections made before the freeze are recorded in
 [docs/DECISIONS.md](docs/DECISIONS.md) (ADR-005).
 
-**No accuracy results yet.** Extraction is built, but it has not been measured. The evaluation on the
-held-out cases is milestone M5, and it uses a scoring rule fixed in advance (ADR-018). Until then, treat
-every number the app shows as "to be compared with your bill".
+**Dev run done, held-out set not run yet** (milestone M5). On 26 Dec 2026 the app's AI chain read the 15 dev
+bills: 1251 of 1251 fields matched, 8 of 8 planted errors were caught, and 0 of 91 correct checks gave a false
+alarm. These are clean synthetic images, and the dev set is not blind: it may be used to improve the app. So this
+does not say how well the app reads real bills. The method was written down before the first run; method,
+results and limits: [docs/EVALUATION.md](docs/EVALUATION.md). Treat every number the app shows as "to be
+compared with your bill".
+
+`tools/run_eval.py read` reads the golden bills through the app's own AI chain (real, paid calls, with a cost
+limit) and saves every reading. `tools/run_eval.py score <file>` scores a saved file, free and as often as you
+like: fields and checks separately, always as "x of n". The held-out set is read once, at a git tag.
 
 To draw the synthetic bill images (git ignores them):
 
@@ -243,8 +251,9 @@ python tools/make_bill_images.py --split all --out eval/images
 
 ## Known limitations
 
-- The AI can misread a number. Accuracy has not been measured yet (M5). The form lets you correct it; the
-  checks only see the numbers in the form.
+- The AI can misread a number. So far it has been measured only on 15 clean synthetic dev images, not on
+  the held-out set, phone photos or other layouts (see Evaluation). The form lets you correct it; the checks
+  only see the numbers in the form.
 - Only the per-unit rate and the fixed charge are compared with the official tariff (S.R.O. 279(I)/2026,
   bill months Apr-26 to Dec-26). FCA, adjustments, PHL and taxes are only checked as sums. Bills outside
   those months, lifeline, time-of-use, 5 kW and above, and protected bills above 200 units get "Can't
@@ -259,8 +268,8 @@ python tools/make_bill_images.py --split all --out eval/images
 - The whole file goes to the AI service, including any personal details printed on it. Only blacking them
   out before uploading stops that.
 - The cost cap and the per-minute limit are shared by everyone. A Vercel firewall rule (at most 10 reads per
-  connection in 10 minutes, steps in `docs/DEPLOY.md`) is planned to stop one person using up the day; until
-  Amy has added it, one person can. Its 429 is Vercel's, not our JSON; the page explains it.
+  connection in 10 minutes, `docs/DEPLOY.md` section 5) slows one person down, but someone who keeps reading
+  bills for hours can still use up the day. Its 429 is Vercel's, not our JSON; the page explains it.
 - The cap counts costs after each call. Calls still running are not counted yet, and a call that timed out
   has no known cost, so the real spend can go slightly over the cap.
 - Logged costs use paid-tier prices. On a free-tier key they overstate the real cost.

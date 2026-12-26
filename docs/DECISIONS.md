@@ -207,3 +207,39 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   6. **Tariff code.** Only residential bills are rate-checked. The code is compared with only its letters and digits, in any case, and must be "residentiala1r" or "a1r", so "Residential A1-R", "A1-R" and an en dash ("A1–R", as a PDF or a phone may type it) all pass, while "Commercial A2-C" does not (fix of 25 Dec 2026, Amy's review).
   7. **The bill's label is trusted for "protected".** The definition of a protected consumer was not found on the SRO pages read. The app uses the word "protected" on a variable row (any case, but not un-/non-protected) and never judges whether the customer qualifies; R1's message says so.
 - **Consequences:** a new tariff is a data change plus a commit and a deployment, no code. Golden dev cases dev-09 and dev-10 are now fully checked (`overall` for every dev report case). Bills before Apr-26, from Jan-27, ToU, lifeline, 5 kW and above, or protected above 200 units get R1/R2 cant_check and overall "incomplete". Page 15 of the SRO (slab-benefit note) was read by an AI assistant from an enlarged image and is not confirmed by Amy (tariffs/SOURCES.md).
+
+## ADR-021 Evaluation: how the AI chain is measured — 26 Dec 2026 — Accepted, before the first run (updates ADR-005, ADR-009; uses the scoring rule of ADR-018 unchanged)
+- **Context:** we need to know how often the AI misreads a field, and what that does to the checks. Reading costs money and can give a different answer each time. The held-out set may be used once (ADR-005). Every rule below is committed before the first result, so git history shows that it was not chosen to fit one.
+- **Options and decisions:**
+  1. **Reading and scoring.**
+     - *Separate steps (chosen).* `read` saves the readings, `score` works from the file. Scoring is free and repeatable, and a scoring bug can be fixed without a second held-out read.
+     - One script that reads and scores in memory. Simpler, but any mistake in the scoring would cost a new read. Rejected.
+  2. **Where it runs.**
+     - *Locally, with the app's own `extract()` and `build_providers()` (chosen).* Same prompt, models, retries, fallback and schema check as the app.
+     - Through the live link. It would measure everything, but the firewall allows 10 reads per 10 minutes, and test reads would use up the live daily cap. Rejected. The cost of our choice: Vercel, Neon and the web page are not part of this measurement.
+  3. **Human correction.**
+     - *None: the reading goes straight into the checks (chosen).* This is a harder test than real use, where the user can correct the form first.
+     - Correct the readings first, as a user would. It would measure the person as well as the AI, and could not be repeated. Rejected.
+  4. **Real bills.**
+     - *Read by hand on the live page and reported separately, without any figure from them (chosen; table in docs/EVALUATION.md).*
+     - A script for real bills. Results with bill data could end up in a file. Rejected.
+  5. **After the held-out run.**
+     - *A change to the prompt, model, extraction chain or checks means the result belongs to the tagged version only, and the README names that tag (chosen).*
+     - Keep quoting the old result for a newer version. It would claim something we did not measure. Rejected.
+  6. **Repeating a call.**
+     - *Repeat only when no answer came (chosen).* A reply that could not be used is final, also when it came without token counts. A crash during a call leaves a `started` trace, is reported as "interrupted" and may be read again. After 3 `no_reply` attempts the case becomes `failed`, scored as "no result", and the run goes on, so one bad case cannot block the result, and we cannot keep trying until it suits us.
+     - Repeat any failed case. It would let us pick the better answer. Rejected.
+  7. **Counting unknown costs.**
+     - *At the maximum price (chosen).* One case can make four tries (two per provider), so the reserve for a case is two tries at the maximum price for each provider. An interrupted case counts at that full reserve.
+     - Count unknown costs as 0, or reserve only two tries. The run could pass its limit unnoticed. Rejected.
+  8. **"Once" for the held-out set.**
+     - *No result file in the folder or in git history, a tag on HEAD, a clean tree and a typed sentence (chosen).* Checking out the tag would make a committed result file disappear from the folder, so the folder alone is not enough. The history check applies to a new run, not to `--continue`.
+     - Check the folder only. Rejected for that reason.
+  9. **A second report for the same file.**
+     - *Never replace a report silently (chosen).* The report names the reading commit and the scoring commit. If a later version of the code gives other numbers, they go into `<file>.rescored-<commit>.md`.
+     - Overwrite the report. A changed result would only show in a git diff. Rejected.
+- **Consequences:**
+  - One result file belongs to one commit: `--continue` is refused on another commit. So result files are committed only when their run is finished, and the branch is merged with a merge commit, never squashed (a squash would drop the commit the file names).
+  - The limit is checked between cases, not inside one. With at most 10,000 input tokens per try (an image and our prompt stay far below that) the reserve covers the worst case.
+  - Gemini's price doubles on 1 Jan 2027 (Karachi time), and so do the expected cost and most of the reserve. The default limit of $0.25 would then stop a 15-case run early; use `--max-cost-usd 0.50`.
+  - The guards protect against mistakes, not against someone who wants to cheat: files and history can be edited.
