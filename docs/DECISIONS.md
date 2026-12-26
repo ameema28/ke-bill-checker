@@ -257,6 +257,10 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   3. **Taking the photo.**
      - *The phone's own camera through a file input with `capture` (chosen).* No permission question from us, no extra code, and the camera app people know.
      - A live camera view inside the page. Needs a camera permission and much more code, for no benefit here. Rejected.
+  4. **When a finger draws (added 26 Dec 2026, after the first phone test).** The photo fills a phone screen, so scrolling over it drew black boxes by mistake.
+     - *One box per tap on "Draw a box" (chosen).* A finger scrolls as usual; after a tap on the button it draws one box. A mouse still draws directly, because it scrolls with the wheel.
+     - A finger always draws. Rejected after the phone test.
+     - A switch that stays on until it is turned off. Easy to forget, and then scrolling draws boxes again. Rejected.
 - **How it is built:**
   - `fileToSend(kind, pdfFile, coveredImage)` is the only way to a request. A photo without a covered image gives null, so the original cannot be sent by a mistake elsewhere. There is no form around the file inputs, so a browser without JavaScript cannot post the photo either.
   - Numbers and photo are one pair: step 3 shows the exact image that was sent for the numbers in the form. A new photo, a failed read or an unclear reading does not change the pair.

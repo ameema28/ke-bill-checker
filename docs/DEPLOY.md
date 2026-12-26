@@ -264,7 +264,7 @@ bill** is now **Yes, show my result** in step 3. Checks 28, 29, 30 and 31 each m
 
 | # | Check | Expected |
 |---|---|---|
-| 28 | On a real phone, open the live link, tap **Take a photo** and photograph a printed or on-screen synthetic bill (`dev-01.png`). Cover something with a finger, tick the box, tap **Read my bill** | the phone's own camera opens; the photo is upright in step 2; a finger draws the box and two fingers zoom the page; the first tap on the tick box counts; step 3 opens with the numbers; no sideways scroll. Note how many seconds pass between **Read my bill** and step 3 |
+| 28 | On a real phone, open the live link, tap **Take a photo** and photograph a printed or on-screen synthetic bill (`dev-01.png`). Scroll up and down over the photo. Tap **Draw a box** and cover something with a finger, twice. Zoom in with two fingers. Tick the box, tap **Read my bill** | the phone's own camera opens; the photo is upright in step 2; scrolling makes no box; each tap on **Draw a box** allows exactly one box; two fingers zoom the page; the first tap on the tick box counts; step 3 opens with the numbers; no sideways scroll. Note how many seconds pass between **Read my bill** and step 3 |
 | 29 | On a PC, choose `dev-01.png` and draw two boxes. First press **Read my bill** without the tick. Then open the browser's developer tools, tab **Network**, tick the box and press it again. Open the picture that was sent | without the tick: a message and no request; with it: exactly one request to `/extract`, file name `bill.jpg`, and the picture has the black boxes in it; step 3 shows the same covered picture |
 | 30 | Choose a PDF of a synthetic bill, tick and read | step 2 says that a PDF can't be covered and that the whole file is sent; the file name in the request is `bill.pdf`; step 3 says "Compare with your PDF." |
 | 31 | Take a very blurred or half-covered photo of a synthetic bill and read it | "This photo is hard to read. …" with **Take a new photo** and **Continue anyway**. If the AI still finds more than 5 of the 8 key numbers, step 3 opens instead; cover more of the bill and repeat |
@@ -282,11 +282,16 @@ bill** is now **Yes, show my result** in step 3. Checks 28, 29, 30 and 31 each m
 
 Before the merge, the page was run by a script in headless Chrome, 375 px wide with touch and 1280 px wide with a mouse,
 against the app on this PC with the fake AI from the tests (no key, no database, not the live link): 75 of 75 checks
-passed at each width on 26 Dec 2026, in three runs in a row. That is not a real phone and not the live link.
+passed at each width on 26 Dec 2026. That is not a real phone and not the live link.
+
+A first phone test on the preview (26 Dec 2026) showed that scrolling over the photo drew black boxes by mistake. Since then
+a finger draws only after a tap on **Draw a box**, one box per tap. In headless Chrome with touch at 375 px: 10 swipes over the
+photo made 0 boxes and moved the page each time; 10 boxes, each followed by a swipe, made exactly 10 boxes; two fingers
+zoomed with the button off and on. The new version is not yet tested on a real phone (check 28).
 
 Two things seen there, to watch in check 28. (1) A tap soon after drawing a box was sometimes ignored. Cause: Chrome took
-a quick drag on the photo for a swipe and swallowed the next tap. Fix: the page now tells Chrome that one finger on the photo
-draws (`touchmove` with `preventDefault()`, one finger only, so two fingers still zoom). Tap 200 ms after a quick drag,
+a quick drag on the photo for a swipe and swallowed the next tap. Fix: while **Draw a box** is on, the page tells Chrome that one finger
+on the photo draws (`touchmove` with `preventDefault()`, one finger only, so two fingers still zoom). Tap 200 ms after a quick drag,
 in headless Chrome with touch: 15 of 15 lost without the fix, 0 of 15 with it. (2) Chrome
 sometimes took up to 6.8 seconds to make the JPEG, although the work itself needs less than 0.1 seconds. An empty page showed a
 similar wait of about 1 second. Meanwhile the page says "Reading your bill...".

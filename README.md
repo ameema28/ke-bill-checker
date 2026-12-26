@@ -32,7 +32,9 @@ The page has 4 steps, one on the screen at a time. **Back** never loses the numb
 
 1. **Add your bill.** "Take a photo" opens the phone's own camera; "Choose a file" takes a JPEG, PNG or PDF.
    There are three tips for a good photo and a made-up example.
-2. **Cover your personal details.** You draw black boxes on the photo with a finger, the mouse or the keyboard.
+2. **Cover your personal details.** You draw black boxes on the photo. On a phone, tap **Draw a box** and drag
+   over one detail; one tap allows one box, and otherwise your finger just scrolls. With a mouse, drag directly; the
+   keyboard works too.
    The boxes are painted into a **new picture, and only that picture is sent**: the original photo never leaves
    your device, and its GPS and camera data are not sent either. Nothing is sent before you tick the box "I
    covered my personal details, or I agree that what is visible is sent to the AI service." A PDF can't be
@@ -307,7 +309,8 @@ python tools/make_bill_images.py --split all --out eval/images
 - Since 0.7.0 the page sends photos as a new JPEG. The dev and held-out runs used PNG images sent directly, so
   this step is not part of those results.
 - The page needs JavaScript. Without it nothing can be sent, on purpose.
-- The new page was tested in Chrome on a PC at phone and desktop width, not yet on a real phone.
+- A first phone test led to the **Draw a box** button. The page with this button was tested in Chrome on a PC at phone
+  and desktop width, not yet on a real phone.
 - The cost cap and the per-minute limit are shared by everyone. A Vercel firewall rule (at most 10 reads per
   connection in 10 minutes, `docs/DEPLOY.md` section 5) slows one person down, but someone who keeps reading
   bills for hours can still use up the day. Its 429 is Vercel's, not our JSON; the page explains it.
@@ -322,6 +325,11 @@ python tools/make_bill_images.py --split all --out eval/images
   database has gone to sleep.
 - Vercel keeps its own platform request logs.
 - Only residential bills without time-of-use meters are planned.
+
+## Future work
+
+- Suggest black boxes automatically on the user's own device (OCR in the browser); the user checks and corrects them.
+  Not built, because one missed detail would be a false promise and it needs testing on many real bills.
 
 ## More
 
