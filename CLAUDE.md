@@ -60,8 +60,8 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   questions at the end of every task.
 
 ## Current status (26 Dec 2026)
-F1/M1 to F4/M4 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version 0.6.0,
-PR #3). M2 is done: POST /api/v1/bills/extract (Gemini, Claude fallback), request_log
+F1 to F4 and F6 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version 0.7.0,
+PR #6). M2 is done: POST /api/v1/bills/extract (Gemini, Claude fallback), request_log
 on Neon (migration 0002) with the daily cap and per-minute limit, page with the F2 privacy text and
 read-only tables. Live checks 10-16 passed (docs/DEPLOY.md section 5; dev-01 read 99 of 99 scored
 fields, one read, not an accuracy figure); 7-9 from M1 are still unmeasured. Postgres tests in
@@ -78,12 +78,14 @@ dev (not blind, commit 2602c56) 1251 of 1251 fields, 8 of 8 errors caught, 0 of 
 (read once at tag eval-v1 = 8d66ede) 1261 of 1261 fields, 8 of 8 errors caught, 0 of 91 false alarms.
 The held-out set is never run again. Claude never runs `run_eval.py read` and never opens a real "ho-" case.
 Prompt, model, extraction chain, checks and tariff are frozen since eval-v1. Ask Amy before changing any of them.
-Order changed on 26 Dec 2026: F6 (the new page in 4 steps, ADR-022) comes now, then F5 (complaint draft), then
-README, screenshots and demo. More real bills are tested by hand on the new page (docs/EVALUATION.md section 4).
-F6 is built on branch feat/f6-page (0.7.0), not merged and not live yet: only the page and APP_VERSION changed, no
+F6 (the page in 4 steps, ADR-022) is merged (PR #6) and live as 0.7.0: only the page and APP_VERSION changed, no
 frozen file. Page tests in tests/integration/test_page_f6.py; a script drove headless Chrome at 375 and 1280 px with the
-fake AI. Live checks 28-32 (docs/DEPLOY.md, real phone included) are not yet run. The page sends photos as a new JPEG, which
-is not part of the dev and held-out results. Next: F5.
+fake AI. Live checks 28-32 passed on 26 Dec 2026 (docs/DEPLOY.md), 28 on one Android phone; no iPhone tested. The page
+sends photos as a new JPEG, which is not part of the dev and held-out results.
+2 real bills read by hand so far (docs/EVALUATION.md section 4): bill 1 on the old page, bill 2 on the new page, where
+2 empty LPS boxes were filled in by hand.
+Next, in this order (changed 26 Dec 2026): F5 (complaint draft), a new look (style only), the final test with more real
+bills, then README, screenshots, Playwright tests and demo.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
@@ -95,8 +97,9 @@ Update this section when that changes.
 F1 skeleton + /health + upload validation + Docker + Vercel (M1) · F2 extraction (Gemini + Claude
 fallback, request_log, cost cap) · F3 correction form + A1-A5 + refusals · F4 R1-R2 + expected
 vs charged + report · E1 held-out eval (done) · F6 the page in 4 steps, with covering in the browser ·
-F5 complaint draft. Then README, screenshots, demo.
-Stretch, one at a time: 30-day check, U1, protected check, tariff watcher, Playwright.
+F5 complaint draft · new look (style only) · final test with more real bills. Then README, screenshots,
+Playwright tests, demo.
+Stretch, one at a time: 30-day check, U1, protected check, tariff watcher.
 
 ## Handy
 Run tests (Windows, venv at .venv): python -m pytest -v
