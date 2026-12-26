@@ -325,3 +325,29 @@ def test_an_unfinished_dev_report_says_so_and_keeps_every_case():
     assert "**Incomplete: 1 of 15 read.**" in text
     assert "| All scored fields | 99 of 1251 |" in text
     assert "| dev-02 | not read |" in text
+
+
+def test_the_report_text_with_misreads():
+    """Four misreads, counted by hand. The perfect report cannot show a mixed-up line."""
+    readings = {case["id"]: perfect_reading(case) for case in DEV_CASES}
+
+    def variable_row(case_id):
+        return next(r for r in readings[case_id]["bill"]["charge_rows"] if r["kind"] == "variable")
+
+    variable_row("dev-01")["amount"] = 8725.0  # clean bill: A2 and A4 warn (2 false alarms)
+    variable_row("dev-09")["rate"] = 33.10  # planted R1 not seen; A2 warns (1 false alarm)
+    readings["dev-08"]["bill"]["lps_10_amount"] = None  # planted A5: Can't check
+    readings["dev-03"]["bill"]["sanctioned_load_kw"] = None  # clean bill, R2: Can't check
+    text = report_for(saved(readings))
+
+    for line in ("| All scored fields | 1247 of 1251 |",
+                 "| Errors caught | 6 of 8 |",
+                 "| Missed errors: the app said OK | 1 of 8 |",
+                 "| Missed errors: the app said Can't check | 1 of 8 |",
+                 "| Missed errors: no result | 0 of 8 |",
+                 "| False alarms | 3 of 91 |",
+                 "| Not checked: the app said Can't check | 1 of 91 |",
+                 "| Not checked: no result | 0 of 91 |",
+                 "| Right row named | 2 of 3 |",
+                 "| Overall result right | 8 of 11 |"):
+        assert line in text
