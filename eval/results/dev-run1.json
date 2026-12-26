@@ -1,0 +1,2445 @@
+{
+ "format": 1,
+ "status": "finished",
+ "header": {
+  "split": "dev",
+  "tag": null,
+  "started_at": "2026-12-26T11:50:51.758267+00:00",
+  "git_commit": "2602c56661b5b9f9212f3b298d16a85d9d17c12b",
+  "tree_clean": true,
+  "app_version": "0.6.0",
+  "prompt_version": "extract-v1",
+  "providers": [
+   {
+    "name": "gemini",
+    "model": "gemini-3.8-flash"
+   },
+   {
+    "name": "claude",
+    "model": "claude-haiku-5-5"
+   }
+  ],
+  "max_output_tokens": 8000,
+  "golden_sha256": "2054c5c31ac5a70c5df8450500eee2d2a74d5a860f67b69d886eb0e4fcb7030f",
+  "tariff_ids": [
+   "SRO-279-2026-AnnexC"
+  ],
+  "max_cost_usd": 0.25
+ },
+ "runs": [
+  {
+   "started_at": "2026-12-26T11:51:14.348398+00:00",
+   "max_cost_usd": 0.25,
+   "stopped": null
+  }
+ ],
+ "cases": [
+  {
+   "id": "dev-01",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:51:14.463839+00:00",
+     "status": "read",
+     "image_sha256": "4958876a86ef47a7f872678c7179f8253c6f14ee3925d7d0e2485bc4f449628c",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Sep-26",
+       "issue_date": "2026-09-07",
+       "due_date": "2026-09-19",
+       "sanctioned_load_kw": 1.0,
+       "connected_load_kw": 2.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 42641.0,
+         "current_reading": 42891.0,
+         "units_kwh": 250.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Sep-25",
+         "units": 337.0
+        },
+        {
+         "month": "Oct-25",
+         "units": 242.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 279.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 381.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 246.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 251.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 307.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 235.0
+        },
+        {
+         "month": "May-26",
+         "units": 224.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 216.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 241.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 227.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 250.0
+        }
+       ],
+       "reading_date": "2026-09-03",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 1.0,
+         "rate": 350.0,
+         "amount": 350.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 300 Units",
+         "units": 250.0,
+         "rate": 33.1,
+         "amount": 8275.0
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 105.0,
+         "rate": -0.45,
+         "amount": -47.25
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 145.0,
+         "rate": 0.5194,
+         "amount": 75.31
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Jul-26",
+         "units": 250.0,
+         "rate": 2.0581,
+         "amount": 514.53
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 250.0,
+         "rate": 3.23,
+         "amount": 807.5
+        }
+       ],
+       "electricity_charges": 9975.09,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 149.63
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 1795.52
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 2045.15,
+       "current_month_total": 12020.24,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 12020.24,
+       "amount_payable_within_due_date": 12020.24,
+       "lps_5_amount": 498.75,
+       "lps_10_amount": 997.51,
+       "amount_payable_with_5_lps": 12518.99,
+       "amount_payable_with_10_lps": 13017.75,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:51:14.469896+00:00",
+       "latency_ms": 9078,
+       "input_tokens": 1823,
+       "output_tokens": 882,
+       "cost_usd": 0.004675
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-02",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:51:23.655542+00:00",
+     "status": "read",
+     "image_sha256": "adb939cb93e8af70a641776de77ebfe7b1d39dd3be69c37ab0098e533f47dea9",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Oct-26",
+       "issue_date": "2026-10-08",
+       "due_date": "2026-10-20",
+       "sanctioned_load_kw": 1.0,
+       "connected_load_kw": 2.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 18347.0,
+         "current_reading": 18427.0,
+         "units_kwh": 80.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Oct-25",
+         "units": 93.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 183.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 118.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 92.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 203.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 110.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 105.0
+        },
+        {
+         "month": "May-26",
+         "units": 173.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 126.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 165.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 164.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 170.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 80.0
+        }
+       ],
+       "reading_date": "2026-10-04",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 1.0,
+         "rate": 200.0,
+         "amount": 200.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 100 Units (Protected)",
+         "units": 80.0,
+         "rate": 10.54,
+         "amount": 843.2
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 80.0,
+         "rate": 0.5194,
+         "amount": 41.55
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Aug-26",
+         "units": 80.0,
+         "rate": 1.75,
+         "amount": 140.0
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 80.0,
+         "rate": 1.6,
+         "amount": 128.0
+        }
+       ],
+       "electricity_charges": 1352.75,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 20.29
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 243.5
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 363.79,
+       "current_month_total": 1716.54,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 1716.54,
+       "amount_payable_within_due_date": 1716.54,
+       "lps_5_amount": 67.64,
+       "lps_10_amount": 135.28,
+       "amount_payable_with_5_lps": 1784.18,
+       "amount_payable_with_10_lps": 1851.82,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:51:23.659468+00:00",
+       "latency_ms": 6781,
+       "input_tokens": 1823,
+       "output_tokens": 765,
+       "cost_usd": 0.004236
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-03",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:51:30.533832+00:00",
+     "status": "read",
+     "image_sha256": "1c189f7e5da0b3219801d4e348b1f8caf8b0a1f5f247796a324fde6b50d8054f",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Nov-26",
+       "issue_date": "2026-11-11",
+       "due_date": "2026-11-23",
+       "sanctioned_load_kw": 2.0,
+       "connected_load_kw": 3.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 17547.0,
+         "current_reading": 17707.0,
+         "units_kwh": 160.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Nov-25",
+         "units": 104.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 164.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 190.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 172.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 169.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 255.0
+        },
+        {
+         "month": "May-26",
+         "units": 91.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 122.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 78.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 107.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 77.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 131.0
+        },
+        {
+         "month": "Nov-26",
+         "units": 160.0
+        }
+       ],
+       "reading_date": "2026-11-07",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 2.0,
+         "rate": 300.0,
+         "amount": 600.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 100 Units (Protected)",
+         "units": 100.0,
+         "rate": 10.54,
+         "amount": 1054.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 200 Units (Protected)",
+         "units": 60.0,
+         "rate": 13.01,
+         "amount": 780.6
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 160.0,
+         "rate": 0.5194,
+         "amount": 83.1
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Sep-26",
+         "units": 160.0,
+         "rate": 1.25,
+         "amount": 200.0
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 160.0,
+         "rate": 1.6,
+         "amount": 256.0
+        }
+       ],
+       "electricity_charges": 2973.7,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 44.61
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 535.27
+        }
+       ],
+       "taxes_and_duties": 579.88,
+       "current_month_total": 3553.58,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 3553.58,
+       "amount_payable_within_due_date": 3553.58,
+       "lps_5_amount": 148.69,
+       "lps_10_amount": 297.37,
+       "amount_payable_with_5_lps": 3702.27,
+       "amount_payable_with_10_lps": 3850.95,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:51:30.536067+00:00",
+       "latency_ms": 7609,
+       "input_tokens": 1823,
+       "output_tokens": 844,
+       "cost_usd": 0.004532
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-04",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:51:38.413523+00:00",
+     "status": "read",
+     "image_sha256": "b5d8ba0d7ea83d290865b1addf4a8a66c563251d077375df5637ef419c7fd4bd",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Oct-26",
+       "issue_date": "2026-10-12",
+       "due_date": "2026-10-24",
+       "sanctioned_load_kw": 2.0,
+       "connected_load_kw": 3.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 17557.0,
+         "current_reading": 17867.0,
+         "units_kwh": 320.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Oct-25",
+         "units": 335.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 389.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 404.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 323.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 375.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 259.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 389.0
+        },
+        {
+         "month": "May-26",
+         "units": 241.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 389.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 414.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 347.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 354.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 320.0
+        }
+       ],
+       "reading_date": "2026-10-08",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 2.0,
+         "rate": 400.0,
+         "amount": 800.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 400 Units",
+         "units": 320.0,
+         "rate": 36.46,
+         "amount": 11667.2
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 320.0,
+         "rate": 0.5194,
+         "amount": 166.21
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Aug-26",
+         "units": 320.0,
+         "rate": 1.75,
+         "amount": 560.0
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 320.0,
+         "rate": 3.23,
+         "amount": 1033.6
+        }
+       ],
+       "electricity_charges": 14227.01,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 213.41
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 2560.86
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 2874.27,
+       "current_month_total": 17101.28,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 17101.28,
+       "amount_payable_within_due_date": 17101.28,
+       "lps_5_amount": 711.35,
+       "lps_10_amount": 1422.7,
+       "amount_payable_with_5_lps": 17812.63,
+       "amount_payable_with_10_lps": 18523.98,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:51:38.420700+00:00",
+       "latency_ms": 10937,
+       "input_tokens": 1823,
+       "output_tokens": 788,
+       "cost_usd": 0.004322
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-05",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:51:49.607735+00:00",
+     "status": "read",
+     "image_sha256": "09d565a75e21ec340f2fbbba1efa6970e291194ae5295336b8fe122a7ba29de1",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Nov-26",
+       "issue_date": "2026-11-07",
+       "due_date": "2026-11-19",
+       "sanctioned_load_kw": 1.0,
+       "connected_load_kw": 2.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 42879.0,
+         "current_reading": 43109.0,
+         "units_kwh": 230.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Nov-25",
+         "units": 334.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 355.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 217.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 354.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 235.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 310.0
+        },
+        {
+         "month": "May-26",
+         "units": 220.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 409.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 416.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 307.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 292.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 263.0
+        },
+        {
+         "month": "Nov-26",
+         "units": 230.0
+        }
+       ],
+       "reading_date": "2026-11-03",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 1.0,
+         "rate": 350.0,
+         "amount": 350.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 300 Units",
+         "units": 230.0,
+         "rate": 33.1,
+         "amount": 8113.0
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 230.0,
+         "rate": 0.5194,
+         "amount": 119.46
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Sep-26",
+         "units": 230.0,
+         "rate": 1.25,
+         "amount": 287.5
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 230.0,
+         "rate": 3.23,
+         "amount": 742.9
+        }
+       ],
+       "electricity_charges": 9612.86,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 144.19
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 1730.31
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 1974.5,
+       "current_month_total": 11587.36,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 11587.36,
+       "amount_payable_within_due_date": 11587.36,
+       "lps_5_amount": 480.64,
+       "lps_10_amount": 961.29,
+       "amount_payable_with_5_lps": 12068.0,
+       "amount_payable_with_10_lps": 12548.65,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:51:49.617678+00:00",
+       "latency_ms": 8297,
+       "input_tokens": 1823,
+       "output_tokens": 842,
+       "cost_usd": 0.004525
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-06",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:51:58.226406+00:00",
+     "status": "read",
+     "image_sha256": "855b22ee2acc893cb196233008947e49600ed8d5a442046ab0bd3ad991c465a4",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Sep-26",
+       "issue_date": "2026-09-09",
+       "due_date": "2026-09-21",
+       "sanctioned_load_kw": 1.0,
+       "connected_load_kw": 2.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 49660.0,
+         "current_reading": 49935.0,
+         "units_kwh": 275.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Sep-25",
+         "units": 377.0
+        },
+        {
+         "month": "Oct-25",
+         "units": 274.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 389.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 237.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 236.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 400.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 212.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 319.0
+        },
+        {
+         "month": "May-26",
+         "units": 288.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 397.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 308.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 375.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 275.0
+        }
+       ],
+       "reading_date": "2026-09-05",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 1.0,
+         "rate": 350.0,
+         "amount": 350.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 300 Units",
+         "units": 275.0,
+         "rate": 33.1,
+         "amount": 9102.5
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 115.5,
+         "rate": -0.45,
+         "amount": -51.97
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 144.5,
+         "rate": 0.5194,
+         "amount": 75.05
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Jul-26",
+         "units": 275.0,
+         "rate": 2.0581,
+         "amount": 565.98
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 275.0,
+         "rate": 3.23,
+         "amount": 888.25
+        }
+       ],
+       "electricity_charges": 10929.81,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 163.95
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 1967.37
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 2231.32,
+       "current_month_total": 13161.13,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 13161.13,
+       "amount_payable_within_due_date": 13161.13,
+       "lps_5_amount": 546.49,
+       "lps_10_amount": 1092.98,
+       "amount_payable_with_5_lps": 13707.62,
+       "amount_payable_with_10_lps": 14254.11,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:51:58.244360+00:00",
+       "latency_ms": 7328,
+       "input_tokens": 1823,
+       "output_tokens": 885,
+       "cost_usd": 0.004686
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-07",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:52:05.828304+00:00",
+     "status": "read",
+     "image_sha256": "f3d6c7f9a1410376f9907d1bbeb8379fba67057b5efc8397baad9046a334ce31",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Oct-26",
+       "issue_date": "2026-10-08",
+       "due_date": "2026-10-20",
+       "sanctioned_load_kw": 2.0,
+       "connected_load_kw": 3.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 56059.0,
+         "current_reading": 56399.0,
+         "units_kwh": 340.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Oct-25",
+         "units": 347.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 403.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 358.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 414.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 283.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 294.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 347.0
+        },
+        {
+         "month": "May-26",
+         "units": 325.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 324.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 419.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 265.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 414.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 340.0
+        }
+       ],
+       "reading_date": "2026-10-04",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 2.0,
+         "rate": 400.0,
+         "amount": 800.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 400 Units",
+         "units": 340.0,
+         "rate": 36.46,
+         "amount": 12396.4
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 340.0,
+         "rate": 0.5194,
+         "amount": 176.6
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Aug-26",
+         "units": 340.0,
+         "rate": 1.75,
+         "amount": 595.0
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 340.0,
+         "rate": 3.23,
+         "amount": 1098.2
+        }
+       ],
+       "electricity_charges": 15316.2,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 229.74
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 2756.92
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 3086.66,
+       "current_month_total": 18402.86,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 18402.86,
+       "amount_payable_within_due_date": 18402.86,
+       "lps_5_amount": 765.81,
+       "lps_10_amount": 1531.62,
+       "amount_payable_with_5_lps": 19168.67,
+       "amount_payable_with_10_lps": 19934.48,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:52:05.839393+00:00",
+       "latency_ms": 9312,
+       "input_tokens": 1823,
+       "output_tokens": 848,
+       "cost_usd": 0.004547
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-08",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:52:15.383488+00:00",
+     "status": "read",
+     "image_sha256": "9612f2e9612fc3866bbc60115cec18e7586f35683397de6c3ae87230f1e9097e",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Nov-26",
+       "issue_date": "2026-11-11",
+       "due_date": "2026-11-23",
+       "sanctioned_load_kw": 3.0,
+       "connected_load_kw": 4.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 20204.0,
+         "current_reading": 20624.0,
+         "units_kwh": 420.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Nov-25",
+         "units": 354.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 387.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 272.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 261.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 256.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 306.0
+        },
+        {
+         "month": "May-26",
+         "units": 296.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 319.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 292.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 229.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 340.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 418.0
+        },
+        {
+         "month": "Nov-26",
+         "units": 420.0
+        }
+       ],
+       "reading_date": "2026-11-07",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 3.0,
+         "rate": 500.0,
+         "amount": 1500.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 500 Units",
+         "units": 420.0,
+         "rate": 38.95,
+         "amount": 16359.0
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 420.0,
+         "rate": 0.5194,
+         "amount": 218.15
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Sep-26",
+         "units": 420.0,
+         "rate": 1.25,
+         "amount": 525.0
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 420.0,
+         "rate": 3.23,
+         "amount": 1356.6
+        }
+       ],
+       "electricity_charges": 19958.75,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 299.38
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 3592.58
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 3991.96,
+       "current_month_total": 23950.71,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 23950.71,
+       "amount_payable_within_due_date": 23950.71,
+       "lps_5_amount": 997.94,
+       "lps_10_amount": 2095.88,
+       "amount_payable_with_5_lps": 24948.65,
+       "amount_payable_with_10_lps": 26046.59,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:52:15.391758+00:00",
+       "latency_ms": 8297,
+       "input_tokens": 1823,
+       "output_tokens": 850,
+       "cost_usd": 0.004555
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-09",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:52:23.993414+00:00",
+     "status": "read",
+     "image_sha256": "35ee4672fd65d8e4cdf1759f3ca2a678ebddd19fc271855813e583fc9653764f",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Oct-26",
+       "issue_date": "2026-10-10",
+       "due_date": "2026-10-22",
+       "sanctioned_load_kw": 1.0,
+       "connected_load_kw": 2.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 44019.0,
+         "current_reading": 44269.0,
+         "units_kwh": 250.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Oct-25",
+         "units": 323.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 288.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 243.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 263.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 396.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 259.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 401.0
+        },
+        {
+         "month": "May-26",
+         "units": 224.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 254.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 223.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 351.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 379.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 250.0
+        }
+       ],
+       "reading_date": "2026-10-06",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 1.0,
+         "rate": 350.0,
+         "amount": 350.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 300 Units",
+         "units": 250.0,
+         "rate": 36.46,
+         "amount": 9115.0
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 250.0,
+         "rate": 0.5194,
+         "amount": 129.85
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Aug-26",
+         "units": 250.0,
+         "rate": 1.75,
+         "amount": 437.5
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 250.0,
+         "rate": 3.23,
+         "amount": 807.5
+        }
+       ],
+       "electricity_charges": 10839.85,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 162.6
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 1951.17
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 2213.77,
+       "current_month_total": 13053.62,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 13053.62,
+       "amount_payable_within_due_date": 13053.62,
+       "lps_5_amount": 541.99,
+       "lps_10_amount": 1083.99,
+       "amount_payable_with_5_lps": 13595.61,
+       "amount_payable_with_10_lps": 14137.61,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:52:24.007605+00:00",
+       "latency_ms": 9829,
+       "input_tokens": 1823,
+       "output_tokens": 846,
+       "cost_usd": 0.00454
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-10",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:52:34.129290+00:00",
+     "status": "read",
+     "image_sha256": "2d102a6485fd0d8f291d425e405fab75d945679ca65848561cdf08670b07a3ad",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Nov-26",
+       "issue_date": "2026-11-09",
+       "due_date": "2026-11-21",
+       "sanctioned_load_kw": 2.0,
+       "connected_load_kw": 3.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 18759.0,
+         "current_reading": 19009.0,
+         "units_kwh": 250.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Nov-25",
+         "units": 300.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 295.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 245.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 273.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 362.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 307.0
+        },
+        {
+         "month": "May-26",
+         "units": 406.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 346.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 397.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 384.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 264.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 213.0
+        },
+        {
+         "month": "Nov-26",
+         "units": 250.0
+        }
+       ],
+       "reading_date": "2026-11-05",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 2.0,
+         "rate": 400.0,
+         "amount": 800.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 300 Units",
+         "units": 250.0,
+         "rate": 33.1,
+         "amount": 8275.0
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 250.0,
+         "rate": 0.5194,
+         "amount": 129.85
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Sep-26",
+         "units": 250.0,
+         "rate": 1.25,
+         "amount": 312.5
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 250.0,
+         "rate": 3.23,
+         "amount": 807.5
+        }
+       ],
+       "electricity_charges": 10324.85,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 154.87
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 1858.47
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 2113.34,
+       "current_month_total": 12438.19,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 12438.19,
+       "amount_payable_within_due_date": 12438.19,
+       "lps_5_amount": 516.24,
+       "lps_10_amount": 1032.49,
+       "amount_payable_with_5_lps": 12954.43,
+       "amount_payable_with_10_lps": 13470.68,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:52:34.143487+00:00",
+       "latency_ms": 8329,
+       "input_tokens": 1823,
+       "output_tokens": 846,
+       "cost_usd": 0.00454
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-11",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:52:42.726024+00:00",
+     "status": "read",
+     "image_sha256": "f7fecd57be69c9a08676814213eb786054ab01e67eb4be18e25e9cac61028a4b",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Oct-26",
+       "issue_date": "2026-10-11",
+       "due_date": "2026-10-23",
+       "sanctioned_load_kw": 1.0,
+       "connected_load_kw": 2.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 58209.0,
+         "current_reading": 58399.0,
+         "units_kwh": 190.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Oct-25",
+         "units": 345.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 393.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 338.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 403.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 315.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 370.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 229.0
+        },
+        {
+         "month": "May-26",
+         "units": 389.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 254.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 362.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 256.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 223.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 190.0
+        }
+       ],
+       "reading_date": "2026-10-07",
+       "no_of_months": 1,
+       "bill_charge_mode": "AVG",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 1.0,
+         "rate": 300.0,
+         "amount": 300.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 200 Units",
+         "units": 190.0,
+         "rate": 28.91,
+         "amount": 5492.9
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 190.0,
+         "rate": 0.5194,
+         "amount": 98.69
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Aug-26",
+         "units": 190.0,
+         "rate": 1.75,
+         "amount": 332.5
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 190.0,
+         "rate": 3.23,
+         "amount": 613.7
+        }
+       ],
+       "electricity_charges": 6837.79,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 102.57
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 1230.8
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 1433.37,
+       "current_month_total": 8271.16,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 8271.16,
+       "amount_payable_within_due_date": 8271.16,
+       "lps_5_amount": 341.89,
+       "lps_10_amount": 683.78,
+       "amount_payable_with_5_lps": 8613.05,
+       "amount_payable_with_10_lps": 8954.94,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:52:42.741508+00:00",
+       "latency_ms": 8094,
+       "input_tokens": 1823,
+       "output_tokens": 838,
+       "cost_usd": 0.00451
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-12",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:52:51.089282+00:00",
+     "status": "read",
+     "image_sha256": "eefea8496579ac2a2b7bc3aa7c8e3e3b884761b0b59094101142c8ca845d445f",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Oct-26",
+       "issue_date": "2026-10-09",
+       "due_date": "2026-10-21",
+       "sanctioned_load_kw": 6.0,
+       "connected_load_kw": 7.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy - Off Peak",
+         "previous_reading": 25682.0,
+         "current_reading": 25986.0,
+         "units_kwh": 304.0,
+         "mdi_kw": null
+        },
+        {
+         "register_name": "Energy - Peak",
+         "previous_reading": 28560.0,
+         "current_reading": 28636.0,
+         "units_kwh": 76.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Oct-25",
+         "units": 268.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 334.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 296.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 350.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 247.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 268.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 361.0
+        },
+        {
+         "month": "May-26",
+         "units": 316.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 410.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 329.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 254.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 233.0
+        },
+        {
+         "month": "Oct-26",
+         "units": 380.0
+        }
+       ],
+       "reading_date": "2026-10-05",
+       "no_of_months": 1,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 6.0,
+         "rate": 400.0,
+         "amount": 2400.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Off Peak",
+         "units": 304.0,
+         "rate": 34.53,
+         "amount": 10497.12
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Peak",
+         "units": 76.0,
+         "rate": 46.85,
+         "amount": 3560.6
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 380.0,
+         "rate": 0.5194,
+         "amount": 197.37
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Aug-26",
+         "units": 380.0,
+         "rate": 1.75,
+         "amount": 665.0
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 380.0,
+         "rate": 3.23,
+         "amount": 1227.4
+        }
+       ],
+       "electricity_charges": 18547.49,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 278.21
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 3338.55
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 3716.76,
+       "current_month_total": 22264.25,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 22264.25,
+       "amount_payable_within_due_date": 22264.25,
+       "lps_5_amount": 927.37,
+       "lps_10_amount": 1854.75,
+       "amount_payable_with_5_lps": 23191.62,
+       "amount_payable_with_10_lps": 24119.0,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:52:51.105216+00:00",
+       "latency_ms": 7969,
+       "input_tokens": 1823,
+       "output_tokens": 859,
+       "cost_usd": 0.004588
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-13",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:52:59.249462+00:00",
+     "status": "read",
+     "image_sha256": "529fcc627f4f6896987462e7dd5aa406a97ddb7d20c8d4d93a2f2e2052867c1f",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "not_a_bill",
+      "bill": null
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:52:59.268577+00:00",
+       "latency_ms": 4188,
+       "input_tokens": 1823,
+       "output_tokens": 15,
+       "cost_usd": 0.001424
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-14",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:53:03.658036+00:00",
+     "status": "read",
+     "image_sha256": "f87cdd1039dc3a96a2fbb76daaa60cd2f74462a3313e5f82739b8ddb7d28b8e4",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "other_bill",
+      "bill": null
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:53:03.676718+00:00",
+       "latency_ms": 3750,
+       "input_tokens": 1823,
+       "output_tokens": 15,
+       "cost_usd": 0.001424
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dev-15",
+   "status": "read",
+   "attempts": [
+    {
+     "started_at": "2026-12-26T11:53:07.665747+00:00",
+     "status": "read",
+     "image_sha256": "0efb80cafa7556aa0afef6976ec7b51c24353e9c30d2a045405ae45b01ef42f7",
+     "read_by": "gemini",
+     "error": null,
+     "result": {
+      "document_type": "ke_bill",
+      "bill": {
+       "bill_month": "Sep-26",
+       "issue_date": "2026-09-09",
+       "due_date": "2026-09-21",
+       "sanctioned_load_kw": 2.0,
+       "connected_load_kw": 3.5,
+       "tariff_code": "Residential A1-R",
+       "customer_type": null,
+       "meter_rows": [
+        {
+         "register_name": "Energy",
+         "previous_reading": 25682.0,
+         "current_reading": 26202.0,
+         "units_kwh": 520.0,
+         "mdi_kw": null
+        }
+       ],
+       "usage_history": [
+        {
+         "month": "Sep-25",
+         "units": 268.0
+        },
+        {
+         "month": "Oct-25",
+         "units": 334.0
+        },
+        {
+         "month": "Nov-25",
+         "units": 296.0
+        },
+        {
+         "month": "Dec-25",
+         "units": 350.0
+        },
+        {
+         "month": "Jan-26",
+         "units": 247.0
+        },
+        {
+         "month": "Feb-26",
+         "units": 268.0
+        },
+        {
+         "month": "Mar-26",
+         "units": 361.0
+        },
+        {
+         "month": "Apr-26",
+         "units": 316.0
+        },
+        {
+         "month": "May-26",
+         "units": 410.0
+        },
+        {
+         "month": "Jun-26",
+         "units": 329.0
+        },
+        {
+         "month": "Jul-26",
+         "units": 254.0
+        },
+        {
+         "month": "Aug-26",
+         "units": 233.0
+        },
+        {
+         "month": "Sep-26",
+         "units": 520.0
+        }
+       ],
+       "reading_date": "2026-09-05",
+       "no_of_months": 2,
+       "bill_charge_mode": "NORM",
+       "installation_date": null,
+       "charge_rows": [
+        {
+         "kind": "fixed",
+         "label": "Fixed Charges",
+         "units": 2.0,
+         "rate": 675.0,
+         "amount": 1350.0
+        },
+        {
+         "kind": "variable",
+         "label": "Variable Upto 600 Units",
+         "units": 520.0,
+         "rate": 40.22,
+         "amount": 20914.4
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 218.4,
+         "rate": -0.45,
+         "amount": -98.28
+        },
+        {
+         "kind": "uqa",
+         "label": "Uniform Quarterly Adjustment",
+         "units": 301.6,
+         "rate": 0.5194,
+         "amount": 156.65
+        },
+        {
+         "kind": "fca",
+         "label": "FCA Jul-26",
+         "units": 520.0,
+         "rate": 2.0581,
+         "amount": 1070.21
+        },
+        {
+         "kind": "phl",
+         "label": "Additional Surcharge (PHL)",
+         "units": 520.0,
+         "rate": 3.23,
+         "amount": 1679.6
+        }
+       ],
+       "electricity_charges": 25072.58,
+       "tax_rows": [
+        {
+         "kind": "electricity_duty",
+         "label": "Electricity Duty",
+         "units": null,
+         "rate": null,
+         "amount": 376.09
+        },
+        {
+         "kind": "sales_tax",
+         "label": "Sales Tax u/s 3(1)",
+         "units": null,
+         "rate": null,
+         "amount": 4513.06
+        },
+        {
+         "kind": "muct",
+         "label": "MUCT (KMC)",
+         "units": null,
+         "rate": null,
+         "amount": 100.0
+        }
+       ],
+       "taxes_and_duties": 4989.15,
+       "current_month_total": 30061.73,
+       "opening_balance": 0.0,
+       "payments_adjustment": 0.0,
+       "previous_dues": 0.0,
+       "remaining_dues": 0.0,
+       "current_bill_amount": 30061.73,
+       "amount_payable_within_due_date": 30061.73,
+       "lps_5_amount": 1253.63,
+       "lps_10_amount": 2507.26,
+       "amount_payable_with_5_lps": 31315.36,
+       "amount_payable_with_10_lps": 32568.99,
+       "previous_reading_date": null
+      }
+     },
+     "tries": [
+      {
+       "provider": "gemini",
+       "model": "gemini-3.8-flash",
+       "outcome": "ok",
+       "created_at": "2026-12-26T11:53:07.675864+00:00",
+       "latency_ms": 15625,
+       "input_tokens": 1823,
+       "output_tokens": 891,
+       "cost_usd": 0.004709
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
