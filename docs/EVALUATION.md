@@ -1,0 +1,125 @@
+# Evaluation
+
+How well does the app read a bill, and what do its reading mistakes do to the checks?
+
+The method below was committed **before the first run**, so the rules could not be chosen to fit a result.
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md), section E1. Reasons: [DECISIONS.md](DECISIONS.md), ADR-021.
+
+## 1. Method
+
+**The sets.** Golden set v1 has 30 synthetic bills: 15 dev and 15 held-out. It is frozen by SHA-256
+(`eval/FROZEN.sha256`). Dev cases may be used to improve the app. Held-out cases are read once.
+
+**One run.** `tools/run_eval.py read` draws each bill as a fresh image and sends it through the app's own
+reading chain (same prompt, models, retries, fallback and schema check). Every reading is saved in a file.
+`tools/run_eval.py score` then compares the file with the golden set, without any AI call. It runs on a PC, so
+Vercel, the database and the web page are not part of this measurement.
+
+**Field score (the rule of ADR-018).** Every field of the golden case counts, list items one by one; an empty
+list counts as one field. Numbers match when they are equal. Two fields are not printed on the images
+(customer type, installation date) and do not count; a value there is listed as "invented". The previous
+reading date is typed by the user and never counts. Lists are compared by position, so one missed row can count
+as many wrong fields. A bill with no result counts all its fields as not matching.
+
+**Check score.** The reading goes into the checks as it is. In the real app the user can correct it first, so
+this is a harder test than real use. The nine checks A1–A5, R1, R2, M1 and M2 are scored.
+
+| Term | Meaning |
+|---|---|
+| Error caught | the bill has a planted error in this check, and the app says "Worth checking" |
+| Missed error | the bill has a planted error, and the app says "OK", says "Can't check", or has no result (counted separately) |
+| False alarm | the check should be OK, and the app says "Worth checking" |
+| Not checked | the check should be OK, and the app says "Can't check" or has no result |
+| Right row named | the warning names the row that holds the planted error |
+| Overall right | the result for the whole bill is the expected one |
+| Refusal right | a bill we do not support is refused, for the right reason |
+
+"No result" means the AI gave no usable reading, or the app refused a bill it should have checked. If a bill
+is expected to give "Can't check", that is counted on its own line.
+
+**Repeating.** A call that gave an answer is never repeated, even if the answer was unusable. A call that gave
+no answer (no internet, a busy service, a timeout) may be repeated. After 3 attempts without a reply on the same
+bill, that bill counts as failed. Every attempt is reported.
+
+**Held-out: once only.** The held-out set is read once, at the git tag `eval-v1`, from a clean working tree. A
+second run is refused. If the prompt, the model, the reading chain or the checks change afterwards, the
+result belongs to the tagged version only.
+
+**Numbers** are written as "x of n".
+
+### How to run it
+
+```powershell
+.venv\Scripts\Activate.ps1
+python tools/run_eval.py read --split dev --out eval/results/dev-run1.json
+python tools/run_eval.py score eval/results/dev-run1.json
+```
+
+- `read` makes real, paid AI calls with the keys in `.env`. It shows the expected cost and the limit
+  (`--max-cost-usd`, default 0.25) and asks before it starts. `score` is free.
+- If a run stops early, repeat the same `read` command with `--continue`.
+- **Commit a result file only when its run is finished.** `--continue` works only on the commit that started
+  the run, and a new commit would end that.
+- **Merge the branch with a merge commit, never squash.** Each result file names the commit that read the
+  bills; a squash merge would leave that commit out of the history of `main`.
+- From 1 January 2027 Gemini costs twice as much. A full run then needs `--max-cost-usd 0.50`.
+
+## 2. Dev results (used for tuning, not blind)
+
+dev-01, 03, 07, 09, 13 and 14 were read with real AI before this run.
+
+| Measure | Run 1 |
+|---|---|
+| Date, commit, prompt version | not yet run |
+| Fields matching | not yet run |
+| Printed fields matching | not yet run |
+| Errors caught | not yet run |
+| Missed errors (OK / Can't check / no result) | not yet run |
+| False alarms | not yet run |
+| Not checked (Can't check / no result) | not yet run |
+| Right row named | not yet run |
+| Overall result right | not yet run |
+| Refusals right | not yet run |
+| Bills read by Gemini / Claude / no result | not yet run |
+| Median and maximum time per call | not yet run |
+| Known cost, tries with unknown cost | not yet run |
+
+## 3. Held-out results (read once at tag eval-v1)
+
+| Measure | Result |
+|---|---|
+| Date, commit, prompt version | not yet run |
+| Fields matching | not yet run |
+| Printed fields matching | not yet run |
+| Errors caught | not yet run |
+| Missed errors (OK / Can't check / no result) | not yet run |
+| False alarms | not yet run |
+| Not checked (Can't check / no result) | not yet run |
+| Right row named | not yet run |
+| Overall result right | not yet run |
+| Refusals right | not yet run |
+| Bills read by Gemini / Claude / no result | not yet run |
+| Median and maximum time per call | not yet run |
+| Known cost, tries with unknown cost | not yet run |
+
+## 4. Real bills (n real bills, checked by hand, not an accuracy figure)
+
+Read on the live page by Amy. This table never holds a rupee amount, reading, name or number from a bill.
+
+| Bill no. | Month | Type (protected / unprotected / time-of-use) | Photo or PDF | Boxes I had to correct (count and field names) | Result after correction | Note |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+
+## 5. Limits
+
+- 30 synthetic images with one layout and one font, drawn by our own script. Real bills look different.
+- No phone photos, no large earlier dues, no rounded payable amounts, no FCA units from an older month.
+- Few planted errors, so each one weighs heavily in the counts.
+- The golden set and the app use the same tariff table, so a mistake in that table would not show here.
+- The AI can answer differently each time. One run is one sample.
+- 0 mistakes in a small set does not mean 0 risk.
+
+## 6. Honesty note
+
+During planning, an AI assistant saw parts of ho-08 and ho-09 in a search result, and the golden file's own
+changelog mentions ho-08 and ho-12. Nothing was designed from them.
