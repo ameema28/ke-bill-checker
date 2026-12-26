@@ -272,13 +272,19 @@ bill** is now **Yes, show my result** in step 3. Checks 28, 29, 30 and 31 each m
 
 ### Page check results (0.7.0)
 
+Run by Amy on the live link on 26 Dec 2026, after the merge of PR #6.
+
 | # | Check | Result |
 |---|---|---|
-| 28 | Phone camera | not yet run |
-| 29 | Covered photo | not yet run |
-| 30 | PDF | not yet run |
-| 31 | Unclear photo | not yet run |
-| 32 | Result | not yet run |
+| 28 | Phone camera | Passed on a real Android phone. The camera opened; scrolling made no box; **Draw a box** made one box; the result was right. Under 15 seconds (an estimate, not measured). Two-finger zoom and the first tap on the tick box were not reported |
+| 29 | Covered photo | Passed. Without the tick there was a message; step 3 showed the covered picture |
+| 30 | PDF | Passed |
+| 31 | Unclear photo | Passed, with most numbers covered |
+| 32 | Result | Passed. After Taxes and Duties was changed, A4 said "Worth checking" |
+
+**A misread that the checks did not show.** In one read of `dev-01` (a synthetic bill) the tax rows added up to 2,045.12
+instead of 2,045.15, so one tax amount was probably misread by Rs 0.03. The checks allow a difference of Rs 1, so they
+did not show it. Two later reads were right. The cause is unknown.
 
 Before the merge, the page was run by a script in headless Chrome, 375 px wide with touch and 1280 px wide with a mouse,
 against the app on this PC with the fake AI from the tests (no key, no database, not the live link): 75 of 75 checks
@@ -287,7 +293,7 @@ passed at each width on 26 Dec 2026. That is not a real phone and not the live l
 A first phone test on the preview (26 Dec 2026) showed that scrolling over the photo drew black boxes by mistake. Since then
 a finger draws only after a tap on **Draw a box**, one box per tap. In headless Chrome with touch at 375 px: 10 swipes over the
 photo made 0 boxes and moved the page each time; 10 boxes, each followed by a swipe, made exactly 10 boxes; two fingers
-zoomed with the button off and on. The new version is not yet tested on a real phone (check 28).
+zoomed with the button off and on. The new version was then tested on a real Android phone (check 28).
 
 Two things seen there, to watch in check 28. (1) A tap soon after drawing a box was sometimes ignored. Cause: Chrome took
 a quick drag on the photo for a swipe and swallowed the next tap. Fix: while **Draw a box** is on, the page tells Chrome that one finger
