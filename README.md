@@ -232,9 +232,12 @@ Golden set v1 has 30 synthetic cases (15 dev / 15 held-out). It was written befo
 frozen by SHA-256: a test fails if the file changes. Corrections made before the freeze are recorded in
 [docs/DECISIONS.md](docs/DECISIONS.md) (ADR-005).
 
-**No accuracy results yet.** Extraction is built, but it has not been measured. The evaluation tool is ready
-(milestone M5), and its method was written down before the first run: [docs/EVALUATION.md](docs/EVALUATION.md).
-Until there are results, treat every number the app shows as "to be compared with your bill".
+**Dev run done, held-out set not run yet** (milestone M5). On 26 Dec 2026 the app's AI chain read the 15 dev
+bills: 1251 of 1251 fields matched, 8 of 8 planted errors were caught, and 0 of 91 correct checks gave a false
+alarm. These are clean synthetic images, and the dev set is not blind: it may be used to improve the app. So this
+does not say how well the app reads real bills. The method was written down before the first run; method,
+results and limits: [docs/EVALUATION.md](docs/EVALUATION.md). Treat every number the app shows as "to be
+compared with your bill".
 
 `tools/run_eval.py read` reads the golden bills through the app's own AI chain (real, paid calls, with a cost
 limit) and saves every reading. `tools/run_eval.py score <file>` scores a saved file, free and as often as you
@@ -248,8 +251,9 @@ python tools/make_bill_images.py --split all --out eval/images
 
 ## Known limitations
 
-- The AI can misread a number. Accuracy has not been measured yet (M5). The form lets you correct it; the
-  checks only see the numbers in the form.
+- The AI can misread a number. So far it has been measured only on 15 clean synthetic dev images, not on
+  the held-out set, phone photos or other layouts (see Evaluation). The form lets you correct it; the checks
+  only see the numbers in the form.
 - Only the per-unit rate and the fixed charge are compared with the official tariff (S.R.O. 279(I)/2026,
   bill months Apr-26 to Dec-26). FCA, adjustments, PHL and taxes are only checked as sums. Bills outside
   those months, lifeline, time-of-use, 5 kW and above, and protected bills above 200 units get "Can't

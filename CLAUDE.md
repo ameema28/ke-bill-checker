@@ -67,16 +67,17 @@ read-only tables. Live checks 10-16 passed (docs/DEPLOY.md section 5; dev-01 rea
 fields, one read, not an accuracy figure); 7-9 from M1 are still unmeasured. Postgres tests in
 tests/postgres skip on Amy's PC (Windows Application Control blocks the psycopg DLL) and run in CI
 against postgres:18. Still open: is the Gemini key paid or free tier (privacy, ADR-018)?
-No accuracy figure until the M5 evaluation.
+No accuracy claim: results are always "x of n", with their limits (docs/EVALUATION.md).
 M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) went live as 0.5.0: POST
 /api/v1/bills/check, pure checks in app/services/checks.py, editable form and report on the page.
 Live checks 17, 18, 19, 21 passed; 20 (phone) done in part with 0.6.0.
 M4 (F4: R1-R2, tariff file tariffs/ke_residential.yaml, expected vs charged, ADR-020) is merged and
 live as 0.6.0: live checks 22-27 passed, the Vercel firewall rule is on (26 Dec 2026).
 M5 (the evaluation, E1 + ADR-021, docs/EVALUATION.md) is in progress on feat/m5-eval: slice 1 (method,
-tools/eval_score.py, tools/run_eval.py read + score) awaits review; no run yet. Next, step by step and
-only when Amy says so: Amy runs dev-run1, fixes, real bills, tag eval-v1, held-out once, results into the
-docs. Claude never runs `run_eval.py read` and never opens a real "ho-" case. Merge with a merge commit,
+tools/eval_score.py, tools/run_eval.py read + score) is done. The dev run is done (26 Dec 2026, commit
+2602c56, eval/results/dev-run1.*): no field differences on 15 clean synthetic images, not blind, no fix
+needed. The held-out set is not run yet. Next, only when Amy says so: merge, real bills on the live page,
+tag eval-v1, held-out once, results into the docs. Claude never runs `run_eval.py read` and never opens a real "ho-" case. Merge with a merge commit,
 never squash. F5 comes after M5.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
