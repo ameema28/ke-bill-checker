@@ -284,8 +284,10 @@ Before the merge, the page was run by a script in headless Chrome, 375 px wide w
 against the app on this PC with the fake AI from the tests (no key, no database, not the live link): 75 of 75 checks
 passed at each width on 26 Dec 2026, in three runs in a row. That is not a real phone and not the live link.
 
-Two things seen there, to watch in check 28. (1) A tap within about 0.6 seconds after drawing a box was sometimes
-ignored (5 of 64 tries; 0 of 30 after 1.5 seconds; cause not found). Then the tick stays empty and nothing is sent. (2) Chrome
+Two things seen there, to watch in check 28. (1) A tap soon after drawing a box was sometimes ignored. Cause: Chrome took
+a quick drag on the photo for a swipe and swallowed the next tap. Fix: the page now tells Chrome that one finger on the photo
+draws (`touchmove` with `preventDefault()`, one finger only, so two fingers still zoom). Tap 200 ms after a quick drag,
+in headless Chrome with touch: 15 of 15 lost without the fix, 0 of 15 with it. (2) Chrome
 sometimes took up to 6.8 seconds to make the JPEG, although the work itself needs less than 0.1 seconds. An empty page showed a
 similar wait of about 1 second. Meanwhile the page says "Reading your bill...".
 
