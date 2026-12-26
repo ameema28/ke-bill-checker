@@ -68,21 +68,26 @@ python tools/run_eval.py score eval/results/dev-run1.json
 
 dev-01, 03, 07, 09, 13 and 14 were read with real AI before this run.
 
+Files: `eval/results/dev-run1.json` (every reading) and `eval/results/dev-run1.md` (the full report).
+
 | Measure | Run 1 |
 |---|---|
-| Date, commit, prompt version | not yet run |
-| Fields matching | not yet run |
-| Printed fields matching | not yet run |
-| Errors caught | not yet run |
-| Missed errors (OK / Can't check / no result) | not yet run |
-| False alarms | not yet run |
-| Not checked (Can't check / no result) | not yet run |
-| Right row named | not yet run |
-| Overall result right | not yet run |
-| Refusals right | not yet run |
-| Bills read by Gemini / Claude / no result | not yet run |
-| Median and maximum time per call | not yet run |
-| Known cost, tries with unknown cost | not yet run |
+| Date, commit, prompt version | 26 Dec 2026, 2602c56 (clean tree), extract-v1 |
+| Fields matching | 1251 of 1251 |
+| Printed fields matching | 1159 of 1159 |
+| Errors caught | 8 of 8 |
+| Missed errors (OK / Can't check / no result) | 0 / 0 / 0 of 8 |
+| False alarms | 0 of 91 |
+| Not checked (Can't check / no result) | 0 / 0 of 91 |
+| Right row named | 3 of 3 |
+| Overall result right | 11 of 11 |
+| Refusals right | 4 of 4 |
+| Bills read by Gemini / Claude / no result | 15 / 0 / 0 |
+| Median and maximum time per call | 8.3 s and 15.6 s |
+| Known cost, tries with unknown cost | $0.061813, 0 |
+
+15 calls, no retry, no invented value. Claude was not needed, so this run says nothing about how well the
+fallback reads.
 
 ## 3. Held-out results (read once at tag eval-v1)
 
@@ -117,6 +122,8 @@ Read on the live page by Amy. This table never holds a rupee amount, reading, na
 - Few planted errors, so each one weighs heavily in the counts.
 - The golden set and the app use the same tariff table, so a mistake in that table would not show here.
 - The AI can answer differently each time. One run is one sample.
+- A planted error can count as caught when a misread caused the warning, so the field differences must be read too.
+- The slowest dev read took 15.6 s; one try stops at 20 s.
 - 0 mistakes in a small set does not mean 0 risk.
 
 ## 6. Honesty note
