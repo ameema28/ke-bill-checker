@@ -218,10 +218,11 @@ app/            the application
   schemas.py    the bill fields the AI extracts (no personal fields)
 migrations/     database changes (Alembic), run by hand, never by the app
 tests/          unit, integration and Postgres tests
-tools/          synthetic bill images, golden set fix scripts, try_extract (one real read, by hand)
-eval/           golden set and its SHA-256
+tools/          synthetic bill images, golden set fix scripts, try_extract (one real read, by hand),
+                run_eval (the evaluation: read, score) and eval_score (its scoring functions)
+eval/           golden set and its SHA-256; results/ holds the evaluation runs (synthetic bills only)
 tariffs/        the official tariff (ke_residential.yaml) and where every rate comes from (SOURCES.md)
-docs/           requirements, decisions, bill layout, legal text, deployment
+docs/           requirements, decisions, evaluation, bill layout, legal text, deployment
 vercel.json     Vercel region and files left out of the deployed function
 ```
 
@@ -231,9 +232,13 @@ Golden set v1 has 30 synthetic cases (15 dev / 15 held-out). It was written befo
 frozen by SHA-256: a test fails if the file changes. Corrections made before the freeze are recorded in
 [docs/DECISIONS.md](docs/DECISIONS.md) (ADR-005).
 
-**No accuracy results yet.** Extraction is built, but it has not been measured. The evaluation on the
-held-out cases is milestone M5, and it uses a scoring rule fixed in advance (ADR-018). Until then, treat
-every number the app shows as "to be compared with your bill".
+**No accuracy results yet.** Extraction is built, but it has not been measured. The evaluation tool is ready
+(milestone M5), and its method was written down before the first run: [docs/EVALUATION.md](docs/EVALUATION.md).
+Until there are results, treat every number the app shows as "to be compared with your bill".
+
+`tools/run_eval.py read` reads the golden bills through the app's own AI chain (real, paid calls, with a cost
+limit) and saves every reading. `tools/run_eval.py score <file>` scores a saved file, free and as often as you
+like: fields and checks separately, always as "x of n". The held-out set is read once, at a git tag.
 
 To draw the synthetic bill images (git ignores them):
 

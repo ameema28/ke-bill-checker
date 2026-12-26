@@ -73,7 +73,11 @@ M3 (F3 correction form + checks A1-A5, M1, M2 + refusals, ADR-019) went live as 
 Live checks 17, 18, 19, 21 passed; 20 (phone) done in part with 0.6.0.
 M4 (F4: R1-R2, tariff file tariffs/ke_residential.yaml, expected vs charged, ADR-020) is merged and
 live as 0.6.0: live checks 22-27 passed, the Vercel firewall rule is on (26 Dec 2026).
-M5 (the evaluation) is in progress on feat/m5-eval. F5 comes after it.
+M5 (the evaluation, E1 + ADR-021, docs/EVALUATION.md) is in progress on feat/m5-eval: slice 1 (method,
+tools/eval_score.py, tools/run_eval.py read + score) awaits review; no run yet. Next, step by step and
+only when Amy says so: Amy runs dev-run1, fixes, real bills, tag eval-v1, held-out once, results into the
+docs. Claude never runs `run_eval.py read` and never opens a real "ho-" case. Merge with a merge commit,
+never squash. F5 comes after M5.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
