@@ -65,7 +65,12 @@ def test_page_links_to_the_readme_for_the_data_policies(page):
 
 
 def test_form_sends_the_bill_to_extract(page):
-    assert 'action="/api/v1/bills/extract"' in page
+    # Since F6 the script sends it (a covered picture, or a PDF after the
+    # tick); no form in the page has an address of its own.
+    assert 'const EXTRACT_URL = "/api/v1/bills/extract";' in page
+    assert 'fetch(EXTRACT_URL, { method: "POST", body: body })' in page
+    assert page.count("fetch(EXTRACT_URL") == 1
+    assert "action=" not in page
     assert ">Read my bill</button>" in page
 
 

@@ -78,7 +78,12 @@ dev (not blind, commit 2602c56) 1251 of 1251 fields, 8 of 8 errors caught, 0 of 
 (read once at tag eval-v1 = 8d66ede) 1261 of 1261 fields, 8 of 8 errors caught, 0 of 91 false alarms.
 The held-out set is never run again. Claude never runs `run_eval.py read` and never opens a real "ho-" case.
 Prompt, model, extraction chain, checks and tariff are frozen since eval-v1. Ask Amy before changing any of them.
-Next: more real bills by hand on the live page (docs/EVALUATION.md section 4), then F5.
+Order changed on 26 Dec 2026: F6 (the new page in 4 steps, ADR-022) comes now, then F5 (complaint draft), then
+README, screenshots and demo. More real bills are tested by hand on the new page (docs/EVALUATION.md section 4).
+F6 is built on branch feat/f6-page (0.7.0), not merged and not live yet: only the page and APP_VERSION changed, no
+frozen file. Page tests in tests/integration/test_page_f6.py; a script drove headless Chrome at 375 and 1280 px with the
+fake AI. Live checks 28-32 (docs/DEPLOY.md, real phone included) are not yet run. The page sends photos as a new JPEG, which
+is not part of the dev and held-out results. Next: F5.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
@@ -86,11 +91,12 @@ was rewritten to remove them before the first push (ADR-015).
 Golden set v1 is committed and frozen (fixes recorded in ADR-005).
 Update this section when that changes.
 
-## Feature order (replaces M1-M4; details in notes/FINAL_PLAN.md)
+## Feature order (replaces M1-M4; details in notes/FINAL_PLAN.md; order changed 26 Dec 2026, this list wins)
 F1 skeleton + /health + upload validation + Docker + Vercel (M1) · F2 extraction (Gemini + Claude
 fallback, request_log, cost cap) · F3 correction form + A1-A5 + refusals · F4 R1-R2 + expected
-vs charged + report · F5 complaint draft. Then held-out eval, README, demo.
-Stretch, one at a time: 30-day check, U1, protected check, tariff watcher, masking, Vercel, Playwright.
+vs charged + report · E1 held-out eval (done) · F6 the page in 4 steps, with covering in the browser ·
+F5 complaint draft. Then README, screenshots, demo.
+Stretch, one at a time: 30-day check, U1, protected check, tariff watcher, Playwright.
 
 ## Handy
 Run tests (Windows, venv at .venv): python -m pytest -v

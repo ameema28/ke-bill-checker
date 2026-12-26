@@ -134,6 +134,8 @@ More real bills will be tested after the held-out run and marked as such.
 - Both sets use the same drawn layout, so the held-out result says little about other layouts or photos.
 - On a small bill a misread digit can change an amount by less than Rs 1, so the checks can still say OK.
 - 0 mistakes in a small set does not mean 0 risk.
+- Since 0.7.0 the page sends photos as a new JPEG. The dev and held-out runs used PNG images sent directly, so
+  this step is not part of those results.
 
 ## 6. Honesty note
 

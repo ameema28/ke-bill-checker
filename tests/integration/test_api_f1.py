@@ -5,6 +5,7 @@ AC numbers refer to docs/REQUIREMENTS.md, section F1.
 """
 import asyncio
 import logging
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -68,7 +69,7 @@ def test_health_returns_ok_and_version(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.6.0"}
+    assert response.json() == {"status": "ok", "version": "0.7.0"}
 
 
 def test_health_works_without_database_url():
@@ -88,8 +89,12 @@ def test_home_page_has_form_and_legal_text(client):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
     page = response.text
-    assert 'type="file"' in page
-    assert 'name="file"' in page
+    # Since F6 (0.7.0) the file inputs have no name and stand in no form, so a
+    # browser without JavaScript cannot post the uncovered photo.
+    file_inputs = re.findall(r'<input type="file"[^>]*>', page)
+    assert len(file_inputs) == 2  # the camera and the file picker
+    assert all(" name=" not in file_input for file_input in file_inputs)
+    assert "multipart/form-data" not in page and 'method="post"' not in page.lower()
     # AC14: one banner carries both warnings.
     assert page.count("not affiliated with K-Electric") == 1
     assert "not financial or legal advice" in page
