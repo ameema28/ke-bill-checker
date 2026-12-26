@@ -112,15 +112,17 @@ Files: `eval/results/heldout-v1.json` (every reading) and `eval/results/heldout-
 15 calls, no retry, no invented value, no interrupted attempt. Claude was not needed in this run either, so the
 fallback's reading is not measured.
 
-## 4. Real bills (1 real bill, not an accuracy figure)
+## 4. Real bills (2 real bills, not an accuracy figure)
 
 Read on the live page by Amy. This table never holds a rupee amount, reading, name or number from a bill.
+Bill 1 was read on the old page (0.6.0). Bill 2 is the only real bill read on the new page so far (0.7.0).
 
 | Bill no. | Month | Type (protected / unprotected / time-of-use) | Photo or PDF | Boxes I had to correct (count and field names) | Result after correction | Note |
 |---|---|---|---|---|---|---|
 | 1 | Sep-26 | protected | phone photo with personal details covered | none | OK | Only the numbers shown in the report were compared with the photo, by an AI assistant from the picture. Usage history, dates and balances were not compared. Probably one of the bills the layout notes were written from. |
+| 2 | Sep-26 | unprotected, 201-300 units | phone photo, covered on the page | 2 empty boxes filled in by hand: Amount Payable with 5% LPS, Amount Payable with 10% LPS | nothing to question | Amy compared only the 5 key numbers with the bill. An AI assistant added up the amounts from the covered picture. Tested after the held-out run. The time was not measured. |
 
-More real bills will be tested after the held-out run and marked as such.
+More real bills will be tested on the new page and added here.
 
 ## 5. Limits
 
@@ -133,9 +135,15 @@ More real bills will be tested after the held-out run and marked as such.
 - The slowest dev read took 15.6 s; one try stops at 20 s.
 - Both sets use the same drawn layout, so the held-out result says little about other layouts or photos.
 - On a small bill a misread digit can change an amount by less than Rs 1, so the checks can still say OK.
+- A misread like this was seen after 0.7.0 went live (26 Dec 2026): in one read of dev-01 the tax rows added up to
+  2,045.12 instead of 2,045.15, so one tax amount was probably misread by Rs 0.03. The Rs 1 tolerance hid it. Two
+  later reads were right. The cause is unknown. These reads are not part of the dev or held-out results.
 - 0 mistakes in a small set does not mean 0 risk.
 - Since 0.7.0 the page sends photos as a new JPEG. The dev and held-out runs used PNG images sent directly, so
   this step is not part of those results.
+- Real bills word the two lines for the amount payable with LPS differently (`from <date> - <date> with 5% LPS`,
+  `after <date> with 10% LPS`) than our test images. This may be why these two boxes were empty for real bill 2, but
+  that is not proven. The prompt stays frozen.
 
 ## 6. Honesty note
 
