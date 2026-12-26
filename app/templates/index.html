@@ -59,7 +59,11 @@
     /* Step 2: covering */
     fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
     /* No border or padding on the canvas: its rectangle must be exactly the picture. */
-    #cover-canvas { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; cursor: crosshair; touch-action: pinch-zoom; }
+    #cover-canvas { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; cursor: crosshair; }
+    /* Only while "Draw a box" is on: one finger draws and two fingers zoom. Otherwise a finger scrolls as usual. */
+    #cover-canvas[data-drawing="on"] { touch-action: pinch-zoom; outline: 4px solid var(--accent); }
+    /* Moving a box needs a keyboard, which a touch-only device does not have. */
+    @media (hover: none) and (pointer: coarse) { #add-box, #keyboard-help { display: none; } }
     .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.5rem; }
     .lists h3 { font-size: 1.05rem; margin: 0.75rem 0 0.25rem; }
     .lists ul { margin: 0; padding-left: 1.25rem; }
@@ -205,8 +209,11 @@
       <button type="button" id="back-to-1">Back</button>
 
       <div id="photo-tools" hidden>
-        <p>Drag on the photo with your finger or mouse to draw a black box over each personal detail. Use two fingers to zoom in.</p>
+        <p>Put a black box over each personal detail.</p>
+        <p>With your finger: tap "Draw a box", then drag over one detail. Tap the button again for the next box. Without it, your finger only scrolls. Two fingers zoom in.</p>
+        <p>With a mouse: just drag on the photo.</p>
         <p class="notice" id="small-photo" hidden>This picture is small, so small text may not be readable. You can still go on.</p>
+        <div class="buttons"><button type="button" id="draw-button" aria-pressed="false">Draw a box</button></div>
         <canvas id="cover-canvas" tabindex="0" role="application" aria-label="Your photo with the black boxes" aria-describedby="keyboard-help box-status"></canvas>
         <p class="quiet" id="box-status" aria-live="polite"></p>
         <div class="buttons">
@@ -1018,6 +1025,7 @@
     const pdfNote = document.getElementById("pdf-note");
     const smallPhoto = document.getElementById("small-photo");
     const coverCanvas = document.getElementById("cover-canvas");
+    const drawButton = document.getElementById("draw-button");
     const boxStatus = document.getElementById("box-status");
     const coveredTick = document.getElementById("covered-tick");
     const notCovered = document.getElementById("not-covered");
@@ -1054,6 +1062,7 @@
     const STALE = "You changed a number. Check again.";
     const COULD_NOT_CHECK = "We could not check these:";
     const PHOTO_ZOOM = 2.5;  // times larger than the fitted photo
+    const ACCENT = "#5a3d8a";  // the same as --accent in the style; a canvas cannot read that
     const PREVIOUS_FORM = "Your previous numbers are still here.";
     const AI_NAMES = { gemini: "Google Gemini", claude: "Anthropic Claude" };
 
@@ -1184,7 +1193,7 @@
       smallPhoto.hidden = !chosen.small;
       unclearBox.hidden = true;
       statusLine.textContent = "";
-      draft = null;
+      setDrawing(false);
       if (isPhoto) {
         coverCanvas.width = chosen.picture.width;
         coverCanvas.height = chosen.picture.height;
@@ -1208,7 +1217,9 @@
     }
 
     // What the person sees. The dashed line marks the last box (the one the
-    // keys move); it is only on the screen, never in the picture we send.
+    // keys move). It runs around the box, because inside a thin box it looked
+    // as if the text was not covered. It is only on the screen, never in the
+    // picture we send.
     function drawCover() {
       if (chosen.kind !== "photo") {
         return;
@@ -1222,8 +1233,9 @@
         const line = Math.max(2, Math.round(Math.max(coverCanvas.width, coverCanvas.height) / 400));
         brush.lineWidth = line;
         brush.setLineDash([line * 4, line * 3]);
-        brush.strokeStyle = "#fff";
-        brush.strokeRect(last.x + line, last.y + line, Math.max(1, last.width - 2 * line), Math.max(1, last.height - 2 * line));
+        brush.strokeStyle = ACCENT;
+        // A line is painted half to each side of its path, so half a line further out.
+        brush.strokeRect(last.x - line / 2, last.y - line / 2, last.width + line, last.height + line);
       }
     }
 
@@ -1235,17 +1247,35 @@
     // Drawing with a finger, a pen or the mouse.
     let dragStart = null;
     let draft = null;
+    // On a phone the photo fills the screen, so a finger has to scroll over it.
+    // A finger or a pen draws only after "Draw a box" was tapped, and one tap
+    // allows one box: a switch that stays on is easily forgotten.
+    let drawing = false;
+
+    function setDrawing(on) {
+      drawing = on;
+      dragStart = null;
+      draft = null;
+      drawButton.setAttribute("aria-pressed", String(on));
+      drawButton.textContent = on ? "Now drag on the photo" : "Draw a box";
+      coverCanvas.dataset.drawing = on ? "on" : "off";  // the style does the rest
+    }
+
+    drawButton.addEventListener("click", function () {
+      setDrawing(!drawing);
+      drawCover();
+    });
 
     function pointOf(event) {
       return toPicturePoint(event.clientX, event.clientY, coverCanvas.getBoundingClientRect(), coverCanvas);
     }
 
-    // One finger draws. Without this, Chrome takes a quick drag for a swipe and
-    // swallows the next tap (on the tick box, for example). Two fingers are left
-    // to the browser, so zooming still works. Not passive, because a passive
+    // While one finger draws. Without this, Chrome takes a quick drag for a swipe
+    // and swallows the next tap (on the tick box, for example). Two fingers are
+    // left to the browser, so zooming still works. Not passive, because a passive
     // listener may not call preventDefault().
     coverCanvas.addEventListener("touchmove", function (event) {
-      if (event.touches.length === 1) {
+      if (drawing && event.touches.length === 1) {
         event.preventDefault();
       }
     }, { passive: false });
@@ -1261,6 +1291,9 @@
       // A second finger is a zoom, not a box; only the left mouse button draws.
       if (reading || !event.isPrimary || event.button !== 0) {
         return;
+      }
+      if (!drawing && event.pointerType !== "mouse") {
+        return;  // this finger scrolls the page
       }
       dragStart = pointOf(event);
       // The drag goes on when the finger leaves the photo.
@@ -1281,6 +1314,7 @@
       draft = null;
       if (box) {
         chosen.boxes.push(box);
+        setDrawing(false);
         boxesChanged("Box added.", false);
       } else {
         boxesChanged("That was too small for a box. Drag from one corner to the other.", false);

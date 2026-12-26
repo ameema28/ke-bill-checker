@@ -443,13 +443,16 @@ class Element {
   append() {} replaceChildren() {} focus() {} click() {} scrollIntoView() {} setPointerCapture() {}
   getBoundingClientRect() { return {left: 0, top: 0, width: this.width || 1, height: this.height || 1}; }
   getContext() {
-    const ops = this.ops;
-    return {globalAlpha: 1, setLineDash() {}, strokeRect() {}, drawImage() { ops.push("image"); },
+    const ops = this.ops, lines = this.lines = this.lines || [];
+    return {globalAlpha: 1, setLineDash() {}, drawImage() { ops.push("image"); },
+      strokeRect(...box) { lines.push([this.strokeStyle, this.lineWidth, ...box]); },
       fillRect(...box) { ops.push([this.fillStyle, this.globalAlpha, ...box]); }};
   }
-  toBlob(done) { exported.push(this.ops); done(new Blob(["jpeg " + exported.length])); }
+  toBlob(done) {
+    exported.push(this.ops); exportedLines.push(...this.lines); done(new Blob(["jpeg " + exported.length]));
+  }
 }
-const exported = [], requests = [], elements = {};
+const exported = [], exportedLines = [], requests = [], elements = {};
 const document = {
   getElementById(id) { return elements[id] = elements[id] || new Element(id); },
   createElement() { return new Element(""); }, addEventListener() {},
@@ -468,11 +471,19 @@ const settle = () => new Promise(done => setTimeout(done, 20));
 async function pick(bytes, input = $("file-input")) {
   input.files = [new Blob([bytes])]; input.value = "the original file"; input.fire("change"); await settle();
 }
-const pointer = (type, x, y, isPrimary = true) => coverCanvas.fire(type,
-  {clientX: x, clientY: y, isPrimary: isPrimary, button: 0, pointerId: isPrimary ? 1 : 2});
-function drawBox() {
-  pointer("pointerdown", 100, 200); pointer("pointermove", 200, 250); pointer("pointerup", 300, 260);
+const pointer = (type, x, y, isPrimary = true, pointerType = "mouse") => coverCanvas.fire(type,
+  {clientX: x, clientY: y, isPrimary: isPrimary, button: 0, pointerId: isPrimary ? 1 : 2, pointerType: pointerType});
+function drawBox(pointerType = "mouse") {
+  pointer("pointerdown", 100, 200, true, pointerType); pointer("pointermove", 200, 250, true, pointerType);
+  pointer("pointerup", 300, 260, true, pointerType);
 }
+// Is the touch kept from the browser (true) or left to it for scrolling and zooming (false)?
+function touchTaken(fingers) {
+  let taken = false;
+  coverCanvas.fire("touchmove", {touches: {length: fingers}, preventDefault() { taken = true; }});
+  return taken;
+}
+const drawButtonNow = () => [drawButton["aria-pressed"], drawButton.textContent, coverCanvas.dataset.drawing];
 async function read() { $("covered-tick").checked = true; $("read-button").fire("click"); await settle(); }
 """
 
@@ -504,25 +515,97 @@ def test_one_finger_on_the_photo_is_never_taken_for_a_swipe(run_page):
     # Chrome swallowed the next tap, e.g. on the tick box. Two fingers must still zoom.
     assert run_page("""
         const moves = coverCanvas.listeners.filter(l => l.type === "touchmove");
-        const prevented = (fingers) => {
-          let count = 0;
-          coverCanvas.fire("touchmove", {touches: {length: fingers}, preventDefault() { count += 1; }});
-          return count;
-        };
-        return [moves.map(l => l.options), prevented(1), prevented(2)];""") == [[{"passive": False}], 1, 0]
+        await pick("photo"); drawButton.fire("click");
+        return [moves.map(l => l.options), touchTaken(1), touchTaken(2)];""") == [
+        [{"passive": False}], True, False]
 
 
-def test_a_second_finger_never_leaves_a_box(run_page):
+def test_a_second_finger_never_leaves_a_box_and_keeps_drawing_on(run_page):
     assert run_page("""
-        await pick("photo");
-        pointer("pointerdown", 100, 200); pointer("pointermove", 160, 260);  // the first finger moved a little
+        await pick("photo"); drawButton.fire("click");
+        const finger = (type, x, y, first = true) => pointer(type, x, y, first, "touch");
+        finger("pointerdown", 100, 200); finger("pointermove", 160, 260);  // the first finger moved a little
         const before = coverCanvas.ops.at(-1)[0];
-        pointer("pointerdown", 400, 500, false);
+        finger("pointerdown", 400, 500, false);
         const after = coverCanvas.ops.at(-1);
-        pointer("pointermove", 80, 180); pointer("pointerup", 80, 180);
-        const zoomed = [chosen.boxes.length, coverCanvas.ops.at(-1)];
-        drawBox();  // drawing still works afterwards
-        return [before, after, zoomed, chosen.boxes.length];""") == ["#000", "image", [0, "image"], 1]
+        finger("pointermove", 80, 180); finger("pointerup", 80, 180); finger("pointercancel", 80, 180);
+        const zoomed = [chosen.boxes.length, coverCanvas.ops.at(-1), drawing];
+        drawBox("touch");  // no second tap needed after the zoom
+        return [before, after, zoomed, chosen.boxes.length];""") == ["#000", "image", [0, "image", True], 1]
+
+
+# --- "Draw a box": a finger scrolls, unless the person asked for a box ---
+
+DRAW_OFF = ["false", "Draw a box", "off"]
+DRAW_ON = ["true", "Now drag on the photo", "on"]
+
+
+@pytest.mark.parametrize("kind", ["touch", "pen"])
+def test_scrolling_over_the_photo_makes_no_box(run_page, kind):
+    assert run_page(f"""
+        await pick("photo"); const words = boxStatus.textContent, painted = coverCanvas.ops.length;
+        drawBox("{kind}");
+        return [chosen.boxes.length, boxStatus.textContent === words, coverCanvas.ops.length === painted,
+                touchTaken(1), touchTaken(2), drawButtonNow()];""") == [0, True, True, False, False, DRAW_OFF]
+
+
+@pytest.mark.parametrize("kind", ["touch", "pen"])
+def test_one_tap_on_the_button_allows_one_box(run_page, kind):
+    assert run_page(f"""
+        await pick("photo"); drawButton.fire("click"); const on = drawButtonNow();
+        drawBox("{kind}"); const one = [chosen.boxes.length, drawButtonNow()];
+        drawBox("{kind}"); const still = chosen.boxes.length;
+        drawButton.fire("click"); drawBox("{kind}");
+        return [on, one, still, chosen.boxes.length];""") == [DRAW_ON, [1, DRAW_OFF], 1, 2]
+
+
+def test_a_second_tap_on_the_button_switches_it_off(run_page):
+    assert run_page("""
+        await pick("photo"); drawButton.fire("click"); drawButton.fire("click"); drawBox("touch");
+        return [drawButtonNow(), chosen.boxes.length];""") == [DRAW_OFF, 0]
+
+
+def test_a_box_that_is_too_small_leaves_the_button_on(run_page):
+    assert run_page("""
+        await pick("photo"); drawButton.fire("click");
+        pointer("pointerdown", 100, 200, true, "touch"); pointer("pointerup", 101, 201, true, "touch");
+        return [chosen.boxes.length, boxStatus.textContent.startsWith("That was too small"), drawButtonNow()];
+        """) == [0, True, DRAW_ON]
+
+
+def test_a_mouse_draws_without_the_button(run_page):
+    assert run_page("""
+        await pick("photo"); drawBox("mouse"); drawBox("mouse");
+        return [chosen.boxes.length, drawButtonNow()];""") == [2, DRAW_OFF]
+
+
+@pytest.mark.parametrize("other", ["another photo", "%PDF-1.7"])
+def test_choosing_another_file_switches_the_button_off(run_page, other):
+    assert run_page(f"""
+        await pick("photo"); drawButton.fire("click"); await pick("{other}");
+        return drawButtonNow();""") == DRAW_OFF
+
+
+def test_the_style_leaves_the_finger_alone_unless_drawing(page, html, script):
+    style = page.split("<style>", 1)[1].split("</style>", 1)[0]
+    # The only rule about touch, and only while the button is on.
+    assert style.count("touch-action") == 1 and "touch-action" not in script and "touch-action" not in html
+    assert ('#cover-canvas[data-drawing="on"] { touch-action: pinch-zoom; outline: 4px solid var(--accent); }'
+            in style)
+    assert "@media (hover: none) and (pointer: coarse) { #add-box, #keyboard-help { display: none; } }" in style
+    step = section(html, 2)
+    assert '<button type="button" id="draw-button" aria-pressed="false">Draw a box</button></div>\n        <canvas' in step
+    assert 'tap "Draw a box", then drag' in step and "With a mouse: just drag on the photo." in step
+
+
+def test_the_dashed_line_runs_around_the_last_box_and_is_never_sent(run_page, page):
+    # Inside a thin box it looked as if the text was not covered.
+    accent, width, x, y, wide, high = run_page("""
+        await pick("photo"); drawBox(); return coverCanvas.lines.at(-1);""")
+    assert f"--accent: {accent};" in page
+    inner = (x + width / 2, y + width / 2, x + wide - width / 2, y + high - width / 2)
+    assert inner == (100, 200, 300, 260)  # the inner edge of the line is the edge of the box
+    assert run_page('await pick("photo"); drawBox(); await read(); return [exported.length, exportedLines];') == [1, []]
 
 
 def test_the_sent_picture_has_a_white_ground_and_solid_black_boxes(run_page):
