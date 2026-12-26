@@ -1240,7 +1240,24 @@
       return toPicturePoint(event.clientX, event.clientY, coverCanvas.getBoundingClientRect(), coverCanvas);
     }
 
+    // One finger draws. Without this, Chrome takes a quick drag for a swipe and
+    // swallows the next tap (on the tick box, for example). Two fingers are left
+    // to the browser, so zooming still works. Not passive, because a passive
+    // listener may not call preventDefault().
+    coverCanvas.addEventListener("touchmove", function (event) {
+      if (event.touches.length === 1) {
+        event.preventDefault();
+      }
+    }, { passive: false });
+
     coverCanvas.addEventListener("pointerdown", function (event) {
+      // A second finger landed, so this is a zoom. The first finger may have
+      // moved a little already, and that must not become a black box.
+      if (!event.isPrimary) {
+        dragStart = null;
+        draft = null;
+        drawCover();
+      }
       // A second finger is a zoom, not a box; only the left mouse button draws.
       if (reading || !event.isPrimary || event.button !== 0) {
         return;
