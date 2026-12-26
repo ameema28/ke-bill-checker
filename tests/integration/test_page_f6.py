@@ -426,6 +426,168 @@ def test_the_photo_kept_is_the_very_picture_that_was_sent(script):
     assert sorted(set(changes)) == ["acceptWaiting", "afterRead", "dropWaiting"]
 
 
+# --- the whole script, run with a stand-in page ---
+
+# Only what the script needs from a browser: elements that remember what was set,
+# canvases that remember what was painted, and requests that are only recorded.
+STAND_IN_PAGE = """
+class Element {
+  constructor(id) { this.id = id; this.dataset = {}; this.listeners = []; this.ops = [];
+    this.hidden = HIDDEN_IDS.includes(id); this.textContent = ""; this.value = ""; this.files = []; }
+  addEventListener(type, run, options) { this.listeners.push({type, run, options}); }
+  fire(type, event = {}) { this.listeners.filter(l => l.type === type).forEach(l => l.run(event)); }
+  querySelector() { return new Element(""); }
+  querySelectorAll() { return []; }
+  setAttribute(name, value) { this[name] = value; }
+  removeAttribute(name) { delete this[name]; }
+  append() {} replaceChildren() {} focus() {} click() {} scrollIntoView() {} setPointerCapture() {}
+  getBoundingClientRect() { return {left: 0, top: 0, width: this.width || 1, height: this.height || 1}; }
+  getContext() {
+    const ops = this.ops;
+    return {globalAlpha: 1, setLineDash() {}, strokeRect() {}, drawImage() { ops.push("image"); },
+      fillRect(...box) { ops.push([this.fillStyle, this.globalAlpha, ...box]); }};
+  }
+  toBlob(done) { exported.push(this.ops); done(new Blob(["jpeg " + exported.length])); }
+}
+const exported = [], requests = [], elements = {};
+const document = {
+  getElementById(id) { return elements[id] = elements[id] || new Element(id); },
+  createElement() { return new Element(""); }, addEventListener() {},
+};
+const window = {addEventListener() {}};
+const createImageBitmap = async () => ({width: 1000, height: 1400, close() {}});
+let answer = async () => ({ok: true, status: 200,
+  json: async () => ({document_type: "ke_bill", read_by: "gemini", bill: GOOD_BILL})});
+const fetch = (url) => { requests.push(url); return answer(); };
+"""
+STAND_IN_ACTIONS = """
+// The form and the free /check have their own tests.
+buildForm = markMissing = askForHints = function () {};
+const $ = (id) => document.getElementById(id);
+const settle = () => new Promise(done => setTimeout(done, 20));
+async function pick(bytes, input = $("file-input")) {
+  input.files = [new Blob([bytes])]; input.value = "the original file"; input.fire("change"); await settle();
+}
+const pointer = (type, x, y, isPrimary = true) => coverCanvas.fire(type,
+  {clientX: x, clientY: y, isPrimary: isPrimary, button: 0, pointerId: isPrimary ? 1 : 2});
+function drawBox() {
+  pointer("pointerdown", 100, 200); pointer("pointermove", 200, 250); pointer("pointerup", 300, 260);
+}
+async function read() { $("covered-tick").checked = true; $("read-button").fire("click"); await settle(); }
+"""
+
+
+@pytest.fixture(scope="module")
+def run_page(html, script, tmp_path_factory):
+    """run_page(js) runs the page's whole script with a stand-in page, then js.
+
+    Example: run_page('await pick("%PDF-1.7"); return $("pdf-note").hidden;') -> False
+    """
+    node = node_or_skip()
+    hidden = re.findall(r'<[^>]*\bid="([^"]+)"[^>]*\shidden[\s>]', html)
+    assert "pdf-note" in hidden and "read-button" not in hidden
+    values = f"const HIDDEN_IDS = {json.dumps(hidden)}, GOOD_BILL = {json.dumps(dev_bill())};"
+    path = tmp_path_factory.mktemp("node_f6_page") / "f6_page.js"
+
+    def run(js: str):
+        path.write_text("(async function () {" + "\n".join((values, STAND_IN_PAGE, script, STAND_IN_ACTIONS, js))
+                        + "\n})().then(result => console.log(JSON.stringify(result)));", encoding="utf-8")
+        finished = subprocess.run([node, str(path)], capture_output=True, text=True,
+                                  encoding="utf-8", timeout=60)
+        assert finished.returncode == 0, finished.stderr
+        return json.loads(finished.stdout)
+
+    return run
+
+
+def test_one_finger_on_the_photo_is_never_taken_for_a_swipe(run_page):
+    # Chrome swallowed the next tap, e.g. on the tick box. Two fingers must still zoom.
+    assert run_page("""
+        const moves = coverCanvas.listeners.filter(l => l.type === "touchmove");
+        const prevented = (fingers) => {
+          let count = 0;
+          coverCanvas.fire("touchmove", {touches: {length: fingers}, preventDefault() { count += 1; }});
+          return count;
+        };
+        return [moves.map(l => l.options), prevented(1), prevented(2)];""") == [[{"passive": False}], 1, 0]
+
+
+def test_a_second_finger_never_leaves_a_box(run_page):
+    assert run_page("""
+        await pick("photo");
+        pointer("pointerdown", 100, 200); pointer("pointermove", 160, 260);  // the first finger moved a little
+        const before = coverCanvas.ops.at(-1)[0];
+        pointer("pointerdown", 400, 500, false);
+        const after = coverCanvas.ops.at(-1);
+        pointer("pointermove", 80, 180); pointer("pointerup", 80, 180);
+        const zoomed = [chosen.boxes.length, coverCanvas.ops.at(-1)];
+        drawBox();  // drawing still works afterwards
+        return [before, after, zoomed, chosen.boxes.length];""") == ["#000", "image", [0, "image"], 1]
+
+
+def test_the_sent_picture_has_a_white_ground_and_solid_black_boxes(run_page):
+    # Everything painted into the picture that is sent, in this order. Under a
+    # see-through box the name could be read; without the white, a see-through PNG turns black.
+    white = ["#fff", 1, 0, 0, 1000, 1400]
+    assert run_page("""
+        await pick("photo"); drawBox();
+        await read();
+        return [chosen.picture.ops, exported, requests.length];""") == [
+        [white, "image"], [[white, "image", ["#000", 1, 100, 200, 200, 60]]], 1]
+
+
+def test_the_inputs_do_not_keep_the_original_file(run_page):
+    assert run_page("""
+        await pick("photo"); await pick("photo", $("camera-input"));
+        return [$("file-input").value, $("camera-input").value, choiceNumber];""") == ["", "", 2]
+
+
+@pytest.mark.parametrize("answer", [
+    '({ok: false, status: 503, json: async () => ({error: {code: "x", message: "Not now."}})})',
+    '({ok: false, status: 504, json: async () => { throw new Error("no JSON"); }})',
+    '{ throw new Error("no connection"); }',
+    '({ok: true, status: 200, json: async () => ({document_type: "not_a_bill", bill: null})})',
+], ids=["server-error", "platform-error", "no-connection", "not-a-bill"])
+def test_a_failed_read_keeps_the_numbers_and_their_photo(run_page, answer):
+    assert run_page("""
+        await pick("photo"); await read();
+        const pair = readings.current, photo = coveredPhoto.src;
+        showStep(2);
+        answer = async () => """ + answer + """;
+        await read();
+        return [requests.length, pair !== null && readings.current === pair, coveredPhoto.src === photo,
+                continueButton.hidden, statusLine.textContent.endsWith(PREVIOUS_FORM)];""") == [
+        2, True, True, False, True]
+
+
+def test_choosing_a_new_photo_does_not_touch_the_photo_of_step_3(run_page):
+    assert run_page("""
+        await pick("photo"); await read();
+        const photo = coveredPhoto.src;
+        await pick("another photo");
+        return [photo.startsWith("blob:"), coveredPhoto.src === photo, photoBox.hidden, currentStep];""") == [
+        True, True, False, 2]
+
+
+def test_a_second_click_never_pays_for_a_second_read(run_page):
+    # The button is disabled too; this is the guard for a click that was already on its way.
+    assert run_page("""
+        await pick("photo");
+        const good = answer; let reply;
+        answer = () => new Promise(done => { reply = done; });
+        await read(); await read();
+        const whileReading = requests.length;
+        reply(await good()); await settle();
+        return [whileReading, requests.length, currentStep];""") == [1, 1, 3]
+
+
+def test_the_pdf_warning_shows_for_a_pdf_and_only_then(run_page):
+    assert run_page("""
+        const shown = () => [!pdfNote.hidden, !photoTools.hidden];
+        await pick("%PDF-1.7"); const pdf = shown();
+        await pick("photo"); return [pdf, shown()];""") == [[True, False], [False, True]]
+
+
 # ----- part B: steps 3 and 4 -----
 
 
