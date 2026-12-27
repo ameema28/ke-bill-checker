@@ -938,7 +938,12 @@ def test_the_buttons_of_steps_3_and_4(html, script):
     assert 'getElementById("fix-button").addEventListener("click", function () { showStep(3); });' in script
     another = script.split('getElementById("another-button")', 1)[1].split("});", 1)[0]
     assert another.index("forgetBill();") < another.index("showStep(1);")
-    assert "complaint" not in html.lower()  # F5 is not built yet
+    # Since F5 the two messages and the contacts stand between the report and these buttons.
+    parts = ['<section id="report" hidden>', 'id="report-note" hidden>', '<section id="ask-ke" hidden>',
+             '<details id="own-message" hidden>', '<section id="where-to-send" hidden>',
+             ">Fix a number</button>", ">Check another bill</button>"]
+    places = [step.index(part) for part in parts]
+    assert places == sorted(places)
 
 
 # --- B6: the result ---
@@ -1036,7 +1041,10 @@ def test_the_result_has_its_parts_in_order(script):
 def test_the_note_under_every_report(html):
     note = html.split('id="report-note" hidden>', 1)[1].split("</div>", 1)[0]
     assert f"<p>{CONFIRMED}</p>" in note
-    assert "<details" not in section(html, 4)  # nothing that must be seen is folded
+    assert "<details" not in note  # nothing that must be seen is folded
+    # Since F5 step 4 has one closed block, the general message, and it comes after the note.
+    assert re.findall("<details[^>]*>", section(html, 4)) == ['<details id="own-message" hidden>']
+    assert section(html, 4).index(note) < section(html, 4).index("<details")
 
 
 @pytest.mark.parametrize("line", [ALL_OK, COMPARE_FIRST])

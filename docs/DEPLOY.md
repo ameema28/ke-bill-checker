@@ -110,7 +110,7 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.7.0"}` (0.3.0 before F2, 0.4.0 before F3, 0.5.0 before F4, 0.6.0 before F6); the `x-vercel-id` header mentions `sin1` |
+| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.8.0"}` (0.3.0 before F2, 0.4.0 before F3, 0.5.0 before F4, 0.6.0 before F6, 0.7.0 before F5); the `x-vercel-id` header mentions `sin1` |
 | 2 | Open `https://<URL>/` in a browser | banner, privacy note (the F2 text from `docs/LEGAL_TEXT.md` since 0.4.0), "up to 4 MB" |
 | 3 | `curl.exe -F "file=@dev-01.jpg" https://<URL>/api/v1/bills/upload` (from `tools/make_bill_images.py`) | 200, `"accepted":true` |
 | 4 | A `.txt` file renamed to `.jpg` | 415 `unsupported_type` |
@@ -301,6 +301,27 @@ on the photo draws (`touchmove` with `preventDefault()`, one finger only, so two
 in headless Chrome with touch: 15 of 15 lost without the fix, 0 of 15 with it. (2) Chrome
 sometimes took up to 6.8 seconds to make the JPEG, although the work itself needs less than 0.1 seconds. An empty page showed a
 similar wait of about 1 second. Meanwhile the page says "Reading your bill...".
+
+### Message to K-Electric (from 0.8.0)
+
+F5 needs no new variable, no migration and no key. It adds one route, `POST /api/v1/bills/complaint`, which makes no AI
+call and writes no row to the request log. Checks 34, 35 and 37 can use the same read, so all of them together need about
+three paid reads. Use synthetic bills only, and a made-up name and account number.
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 33 | `/health` after the merge | version `0.8.0` | not yet run |
+| 34 | Read `dev-09.png`, press **Yes, show my result**, then **Write my message** without the tick, then with it | without the tick: a message and no request; with it: one point about Rs 36.46 and Rs 33.10, "Rs 840.00 less", month October 2026 | not yet run |
+| 35 | Browser developer tools, tab **Network**, open. Type a made-up name and account number into both messages, copy both and paste them into a text editor | the pasted text equals the box; "Copied. Don't forget the words in [brackets]." while words are left, then "Copied."; no request holds the typed name or number | not yet run |
+| 36 | Read `dev-01.png` and show the result | "We found nothing to question."; no "Ask K-Electric about it"; "My problem is something else" is there, and opening it shows "Where to send it" and sends no request | not yet run |
+| 37 | From check 35 press **Fix a number**, change the bill month, show the result again. Then **Check another bill** and read `dev-01.png` | after the change: the first message is gone, your own text in the second is still there; after **Check another bill**: the second message has its first text again | not yet run |
+| 38 | On a real phone: checks 34 and 35, then paste the message into an e-mail or WhatsApp to yourself | the message box is easy to read; copying works; line breaks are kept; no sideways scroll | not yet run |
+| 39 | Compare every line of "Where to send it" with K-Electric's Contact Us page and the back page of a bill | all details are the same | not yet run |
+
+Before the merge, the page was run by a script in headless Chrome, 375 px wide with touch and 1280 px wide with a mouse,
+against the app on this PC with the fake AI (no key, no database, not the live link): 56 of 56 checks passed at each width
+on 27 Dec 2026. A typed name, account number and phone number were in none of the recorded requests, and the clipboard was the
+same as the box. That is not a real phone and not the live link.
 
 ### Vercel firewall rule: at most 10 reads per connection in 10 minutes — done by Amy: 26 Dec 2026
 

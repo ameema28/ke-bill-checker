@@ -272,3 +272,30 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   - The page needs JavaScript. Without it nothing can be sent, on purpose.
   - Whether everything personal is really covered is up to the person; the page cannot check it, and the tick box says so.
   - ADR-003 listed covering in the browser as a stretch goal; ADR-019 described one long form; ADR-020 showed the table directly under the result. This entry replaces those three points only.
+
+## ADR-023 The message to K-Electric: a fixed template — 27 Dec 2026 — Accepted (updates ADR-001; replaces the plan that the LLM writes the complaint)
+- **Context:** after "Worth checking" the user still had to write to K-Electric alone. The first plan was that the AI writes a complaint from the flagged findings. The checks and the AI chain are frozen since tag `eval-v1`.
+- **Options and decisions:**
+  1. **Who writes the text.**
+     - *A fixed template filled by Python (chosen).* One sentence per kind of finding, each tested word for word. Free, always the same, and it works when the AI is down.
+     - AI text. It could invent a problem, needs its own frozen test set, costs money and can fail. The input is already clean data, so there is nothing for an AI to understand. Rejected.
+  2. **Where the text is written.**
+     - *On the server, which runs the checks again and uses its own result (chosen).* The page sends the confirmed numbers a second time, and says so.
+     - The browser sends the list of findings. Anyone could send a made-up finding and get a serious-looking message for it. Rejected.
+     - The browser writes the text. The sentences could not be tested next to the checks. Rejected.
+  3. **What the message is about.**
+     - *The app picks the sentences from the flagged checks, plus one general message for everything else (chosen).* The page says that our checks did not confirm anything in the general one.
+     - A list of ready complaints to pick from. A user could send a claim that our checks do not support. Rejected.
+  4. **Name, account number and phone.**
+     - *Placeholders, filled in by the user in the browser (chosen).* What is typed there never leaves the browser.
+     - Form fields sent to our server. We would receive personal details that we do not need. Rejected.
+- **How it is built:**
+  - `write_draft(bill, report)` is a pure function with one table: check id → sentence function. Only parts with status `warn` become points.
+  - A grounding test takes every number out of the message and looks for its source in the bill, the report or the fixed text.
+  - One helper holds the steps shared by `/check` and `/complaint`, so the two can never disagree about a bill.
+  - No code path reads the message boxes except the copy buttons. Spell check and writing suggestions are off, because some browsers send typed text away for this.
+- **Consequences:**
+  - The message can only be as right as the numbers the user confirmed. The tick box and the warning at 5 points or more say so.
+  - It asks and does not accuse. If the bill is below the official rates, the page warns that a correction may cost more.
+  - English only. It does not know K-Electric's own rules for complaints.
+  - The contact details are fixed text with a date. Somebody has to check them by hand from time to time.

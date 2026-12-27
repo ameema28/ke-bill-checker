@@ -156,6 +156,38 @@ Page: `app/templates/index.html` only. The API, the prompt, the checks and the t
 
 What F6 changes in earlier criteria: F1 AC2 and AC14 (no plain upload form), F2 AC13 (the button is in step 2, the privacy text in a closed block), F3 AC12 and AC14 (key numbers first, the rest folded; the result is a step of its own), F4 AC16 (table in the closed block, "Official").
 
-## F5 Complaint draft — DRAFT
-**US-5.1** As a customer with a flagged bill, I want a ready complaint text listing only the flagged items.
-AC drafts: complaint_set_v1 written and frozen before building; the LLM gets only flagged findings + figures; personal details are placeholders; no flags → no complaint; never invents an issue; includes KE 118 / NEPRA channels (hard-coded); user copies it, app never sends it.
+## F5 The message to K-Electric (complaint draft) — FINAL (27 Dec 2026; decisions in ADR-023) — built 27 Dec 2026 (version 0.8.0), not merged yet; live checks 33–39 not yet run (docs/DEPLOY.md section 5)
+Server: `app/services/complaint.py` (pure functions), `app/api/bills.py`. Page: `app/templates/index.html`, step 4. The checks, the tariff, the prompt and the schema do not change (frozen since tag `eval-v1`). Tests: `tests/unit/test_complaint.py`, `tests/integration/test_api_complaint.py`, `tests/integration/test_page_f5.py`. **A** = part A (server), **B** = part B (page).
+**US-5.1** As a customer with a flagged bill, I want a ready message that lists only the flagged points, so I can ask K-Electric without writing it myself.
+**US-5.2** As a customer, I want to add my own name and account number without giving them to this app.
+**US-5.3** As a customer with a problem the checks can't see, I want a general message I can fill in, so I am not left without help.
+
+| # | Acceptance criterion | Test type |
+|---|---|---|
+| A1 | POST `/api/v1/bills/complaint` takes the same body as `/check` and works in the same order: unsafe numbers → 422; refusal → 200 with the same refusal; `ke_bill` without figures → 422; then the checks, then the message. The shared steps are in one helper; `/check` answers as before. No AI, no database | integration |
+| A2 | The reply is told apart by `status`. `draft`: subject, body, points (how many), may_go_up (true when there is a comparison and the total difference is below −1). `nothing_flagged`: "Our checks flagged nothing on this bill, so there is nothing to ask about." `refused`: as `/check` | unit + integration |
+| A3 | The new path has the same size limit as `/check` (64 KB → 413, no Content-Length → 411, before the body is read) and the same 422 sentences. An extra field, such as a made-up finding, is refused | integration |
+| A4 | The text is a fixed template. One function per check id in one table; a test proves that every check id has one | unit |
+| A5 | Only checks with status `warn`, and in them only parts with status `warn`, in the order of the report: every such part gives exactly one point, nothing else does. A "can't check" item never appears. A missing number is left out in plain words, never "None", never a guess, never an error | unit |
+| A6 | Numbers look as on the page: money "Rs 8,113.00"; rates with 2 to 4 decimals; units and kW without trailing zeros; "Rs -47.25"; never "-0.00"; "1 unit" but "2 units" | unit |
+| A7 | A label from the bill is free text: one line, single spaces, cut after 60 characters. No label: "On charge row 5, ...". The same label twice: the charge row number is added | unit |
+| A8 | One point: "one thing did not look right to me:" and the sentence. Two or more: "some things did not look right to me:" (no count: the page counts checks, the message lists points) and a numbered list | unit |
+| A9 | The tariff paragraph only when R1 or R2 is flagged. Its two sentences with rupees only when the comparison exists and its total difference is more than Rs 1 either way. The tax estimate is never in the message | unit |
+| A10 | The month in full words ("Oct-26" → "October 2026"); no month → "[bill month]"; a month we don't recognise → as printed | unit |
+| A11 | Grounding: every number in a message comes from the bill, the report, the tariff's title, the 5% / 10% rule or the numbering. Tested for every flagged dev case and at least 10 bills changed on purpose | unit |
+| A12 | Never in a message: "error by K-Electric", "overcharged", "undercharged", "refund", "proof", "guaranteed", "fraud", "illegal" | unit |
+| A13 | No bill value and no message text in our logs | integration |
+| B1 | Block 1 "Ask K-Electric about it" only when `overall` is `worth_checking`; it is reset and hidden whenever the report is | integration + browser |
+| B2 | First "To write the message, the numbers you confirmed are sent to our server again. They are not saved.", then the tick "I compared these numbers with my bill." and "Write my message". Without the tick nothing is sent and a message appears next to it | integration + browser |
+| B3 | The page sends the numbers that gave the shown result, one request per click. A late reply is dropped if the numbers changed, another bill was started or the person left step 4. A failed call gives a plain sentence and the button works again. "refused" or "nothing_flagged": the server's sentence as text, no message boxes | integration + browser |
+| B4 | The subject and the message come in two editable boxes with visible labels; the focus moves to their heading. The tick and "Write my message" are hidden then, so typed text cannot be overwritten | integration + browser |
+| B5 | **Privacy rule.** The text of the message boxes is never put into a request, a log, the address bar or browser storage. The boxes have no name, are in no form, and autocomplete, spell check and writing suggestions are off. The page says so above the text | integration + browser (all requests recorded) |
+| B6 | `may_go_up`: the page warns that a correction may cost more | integration + browser |
+| B7 | 5 points or more: the page warns that a number may have been misread | integration + browser |
+| B8 | "Copy message" and "Copy subject" copy what is in the box now. "Copied." only after the browser confirms it, with a reminder while words in [brackets] are left. Refused or no clipboard: the text is selected and the page says "Please copy the marked text yourself." | integration + browser |
+| B9 | Block 2 "My problem is something else", closed, under every report, not under a refusal: static text with its own two boxes and copy buttons, no request. Its text stays after "Fix a number" and a new check; "Check another bill" resets it | integration + browser |
+| B10 | "Where to send it" exactly once, below both blocks, visible when the message of block 1 is shown or block 2 is open. Plain text, no links; sources in docs/BILL_LAYOUT.md | integration + browser |
+| B11 | Same look rules as F6: buttons at least 44 px high, words as well as colour, no sideways scroll at 375 px | integration + browser |
+
+What F5 changes in earlier criteria: F3 AC10 (the 64 KB limit holds for a second path), F6 B7 (step 4 now has the two blocks and "Where to send it" above its last buttons).
+Not built: AI text, sending for the user, mailto link, Urdu text, PDF, storage.

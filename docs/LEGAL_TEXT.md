@@ -58,5 +58,56 @@ Text approved 26 Dec 2026 (ADR-022). The F2 privacy note above stays word for wo
 
 Where each line stands: the first above the buttons of step 1; the second is the tick box that is needed before "Read my bill"; the third next to it while a photo has no black box; the fourth in step 2 for a PDF; the fifth only when JavaScript is off; the last three with the result (the last one under every report, together with the F4 lines, not under a refusal).
 
-## Complaint draft note (F5)
-This draft lists only the items our checks flagged. Review it before sending. The app never sends anything for you.
+## The message to K-Electric (F5, shown from 0.8.0)
+Text approved 27 Dec 2026 (ADR-023). A test compares every line below with the page (`tests/integration/test_page_f5.py`).
+
+Block 1, "Ask K-Electric about it" (only when something is "Worth checking"):
+- To write the message, the numbers you confirmed are sent to our server again. They are not saved.
+- I compared these numbers with my bill.
+- Fill in the words in [brackets]. What you type here stays in your browser and is not sent to us.
+- This draft lists only the items our checks flagged. Review it before sending. The app never sends anything for you.
+- On this bill you were charged less than the official rates give. If K-Electric corrects it, you may have to pay more.
+- Many points at once often mean that a number was misread. Please compare your bill again before you send this.
+
+After a copy button was pressed (both blocks):
+- Copied.
+- Copied. Don't forget the words in [brackets].
+- Please copy the marked text yourself.
+
+Block 2, "My problem is something else" (under every report, not under a refusal):
+- Our checks can't see everything, for example a payment that is missing or a reading that is not what your meter shows. You can write your own message here. Our checks did not confirm anything in it.
+
+"Where to send it" (once, below both blocks):
+- First contact K-Electric:
+- Email: customer.care@ke.com.pk
+- Phone: 118 or (021) 99000. WhatsApp: 0348-0000118
+- Your Customer Care Centre: see the top of the back page of your bill
+- If K-Electric does not solve it, the back of the bill names these offices:
+- NEPRA Regional Office: Office 706, 7th floor, Balad Trade Centre, Bahadurabad, Karachi. App: NEPRA Asaan Approach
+- Wafaqi Mohtasib (federal ombudsman): www.mohtasib.gov.pk, 021-99202107
+- Contact details checked on 27 Dec 2026.
+
+Where each line stands: the first before the tick box; the second is the tick box that is needed before "Write my message"; the third and fourth above the message (the third in block 2 too); the fifth only when the official rates give more than Rs 1 more than the bill; the sixth only with 5 points or more.
+
+Sources of the contact details: K-Electric's Contact Us page (https://ke.com.pk/?p=6503) for the email, 118, (021) 99000 and WhatsApp; the back page of a KE bill issued in Sep-26 for the Customer Care Centre, NEPRA and the Wafaqi Mohtasib. The page makes no promise about how these offices work.
+
+The general message of block 2. Subject: "Question about my electricity bill for [bill month]". Text:
+
+```
+Dear K-Electric Customer Care,
+
+I am writing about my electricity bill for [bill month]. I have a question about this:
+
+[describe your problem in one or two sentences]
+
+Could you please check this and let me know the result? If something needs to be corrected, please send me a corrected bill.
+
+Thank you,
+[your name]
+Account number: [your account number]
+Phone: [your phone number]
+```
+
+If the request for the message fails, the page says: "The message could not be written. Please check your connection and try again." If the server answers with an error, its own sentence is shown.
+The server's sentence when nothing is flagged (`app/services/complaint.py`): "Our checks flagged nothing on this bill, so there is nothing to ask about."
+The message itself asks and does not accuse. Never in it: "error by K-Electric", "overcharged", "undercharged", "refund", "proof", "guaranteed", "fraud", "illegal". Our tax estimate is never in it: it is not a number from the bill.
