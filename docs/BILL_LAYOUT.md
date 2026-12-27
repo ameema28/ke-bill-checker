@@ -56,7 +56,18 @@ Optional (not used by checks in MVP): Billing & Payment History, Message Board t
 
 ## EXTRACT (back page, optional)
 - meter photo timestamp(s) — cross-check for reading_date
-- complaint channels are static info (KE 118, WhatsApp, NEPRA, Wafaqi Mohtasib) → hard-coded in app, not extracted
+- complaint channels are static info → hard-coded in the page (F5), not extracted:
+
+| Channel | Details | Source |
+|---|---|---|
+| K-Electric email | customer.care@ke.com.pk | Contact Us page |
+| K-Electric phone | 118 or (021) 99000 | Contact Us page |
+| K-Electric WhatsApp | 0348-0000118 | Contact Us page |
+| Customer Care Centre | printed at the top of the back page; the app only says where to look | back page |
+| NEPRA Regional Office | Office 706, 7th floor, Balad Trade Centre, Bahadurabad, Karachi; app NEPRA Asaan Approach | back page |
+| Wafaqi Mohtasib (federal ombudsman) | www.mohtasib.gov.pk, 021-99202107 | back page |
+
+Sources: K-Electric's Contact Us page, https://ke.com.pk/?p=6503 (opened 27 Dec 2026), and the back page of a KE bill issued in Sep-26. Exact page text: docs/LEGAL_TEXT.md.
 
 ## KEY FACT: billing days are NOT printed
 Only the current reading_date is shown. Previous reading date only from last month's bill or user-typed date. Otherwise the >30-day check (stretch) = "Can't check".

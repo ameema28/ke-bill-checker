@@ -26,8 +26,10 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   from the bill; taxes re-estimated with the bill's own tax ratio, labelled "estimate".
 - U1 usage check: current units vs 6-month average from the 13-month chart
   (user-confirmed). Big jump -> "please verify meter reading", never "proof of error".
-- Complaint draft: the LLM writes ONLY from flagged findings and their figures. No flags
-  -> no complaint. Personal details are placeholders.
+- Message to K-Electric (F5, ADR-023): a FIXED TEMPLATE filled by plain Python, no AI call,
+  ONLY from flagged checks and their figures. No flags -> no message. Personal details are
+  placeholders that the user fills in in the browser; they never reach our server. Plus one
+  general message for problems the checks can't see.
 - Tariff: versioned file in tariffs/, chosen by bill month, each version with source +
   "rules as of" date (tariffs/SOURCES.md). Never auto-scrape SRO PDFs into live rates.
   Later: a watcher that marks rates "may be outdated".
@@ -59,7 +61,7 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
 - Final viva with an external examiner: plain names, why-comments, commit bodies, and viva
   questions at the end of every task.
 
-## Current status (26 Dec 2026)
+## Current status (27 Dec 2026)
 F1 to F4 and F6 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version 0.7.0,
 PR #6). M2 is done: POST /api/v1/bills/extract (Gemini, Claude fallback), request_log
 on Neon (migration 0002) with the daily cap and per-minute limit, page with the F2 privacy text and
@@ -84,6 +86,7 @@ fake AI. Live checks 28-32 passed on 26 Dec 2026 (docs/DEPLOY.md), 28 on one And
 sends photos as a new JPEG, which is not part of the dev and held-out results.
 2 real bills read by hand so far (docs/EVALUATION.md section 4): bill 1 on the old page, bill 2 on the new page, where
 2 empty LPS boxes were filled in by hand.
+F5 (the message to K-Electric, ADR-023, version 0.8.0) is being built on feat/f5-complaint since 27 Dec 2026.
 Next, in this order (changed 26 Dec 2026): F5 (complaint draft), a new look (style only), the final test with more real
 bills, then README, screenshots, Playwright tests and demo.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
