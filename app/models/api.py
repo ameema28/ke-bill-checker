@@ -229,6 +229,35 @@ class CheckRefusal(BaseModel):
 CheckReply = Annotated[CheckReport | CheckRefusal, Field(discriminator="status")]
 
 
+# --- F5: POST /api/v1/bills/complaint ---
+
+
+class ComplaintDraft(BaseModel):
+    """A ready message to K-Electric about the flagged checks (F5, ADR-023).
+
+    points = how many things the message asks about. may_go_up is true when
+    the official rates give more than Rs 1 MORE than the bill, so a corrected
+    bill could be higher; the page then warns the person.
+    """
+
+    status: Literal["draft"]
+    subject: str
+    body: str
+    points: int
+    may_go_up: bool
+
+
+class NothingFlagged(BaseModel):
+    """Reply when no check is "Worth checking": there is nothing to ask about."""
+
+    status: Literal["nothing_flagged"]
+    message: str
+
+
+ComplaintReply = Annotated[ComplaintDraft | NothingFlagged | CheckRefusal,
+                           Field(discriminator="status")]
+
+
 class ErrorDetail(BaseModel):
     code: str  # fixed word that programs can test, e.g. "empty_file"
     message: str  # plain sentence for the person
