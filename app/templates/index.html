@@ -2,7 +2,8 @@
 <html lang="en">
 <!--
   The one page, in 4 steps (F6, ADR-022): add the bill, cover personal details,
-  confirm a few numbers, see the result. The covering happens here, in the
+  confirm a few numbers, see the result with a message to K-Electric (F5,
+  ADR-023). The covering happens here, in the
   browser: for a photo only a new picture with the black boxes painted into it
   is ever sent, never the original file.
   Every legal sentence here is copied from docs/LEGAL_TEXT.md; change it there first.
@@ -15,6 +16,11 @@
     rel and target. It never sets a class or a style; the CSS below decides
     how things look.
   - Values are shown only with textContent / value (as text, never as HTML).
+  - A copy button puts the text of ONE message box on the clipboard, or marks
+    that text if the browser does not allow it. Nothing else reads these boxes:
+    what is typed there is never sent, logged or stored. They have no name and
+    are in no form, and autocomplete, spell check and writing suggestions are
+    off, because some browsers send typed text away for these.
 
   Without JavaScript nothing can be sent: the file inputs are in no form and
   have no name, and their buttons are shown by the script's last line.
@@ -135,6 +141,17 @@
     #report th, #report td { border-bottom: 1px solid #ccc; padding: 0.3rem 0.4rem; text-align: right; white-space: nowrap; }
     #report th[scope="row"], #report thead th:first-child { text-align: left; white-space: normal; }
     #report a { overflow-wrap: anywhere; }
+
+    /* Step 4: the message to K-Electric (F5). */
+    #ask-ke { border: 1px solid var(--line); border-radius: 6px; padding: 0 0.75rem 0.75rem; margin: 0 0 1rem; }
+    #ask-ke h3 { font-size: 1.05rem; margin: 0.6rem 0; }
+    #draft-heading:focus { outline: 3px solid var(--accent); outline-offset: 4px; }
+    [data-role="message-box"] { margin: 0.75rem 0; }
+    [data-role="message-box"] label { display: block; font-weight: bold; }
+    [data-role="message-box"] input, [data-role="message-box"] textarea { display: block; width: 100%; min-height: 44px; margin: 0.25rem 0 0.5rem; padding: 0.5rem; font: inherit; color: inherit; border: 1px solid var(--accent); border-radius: 6px; }
+    /* As tall as its text, so there is no second scroll bar on a phone. A browser that does not know field-sizing uses the rows of the box. */
+    [data-role="message-box"] textarea { field-sizing: content; min-height: 16rem; resize: vertical; }
+    input:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     footer { margin-top: 2rem; font-size: 0.9rem; }
   </style>
 </head>
@@ -364,6 +381,37 @@
       <p>It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread).</p>
       <p>For an official answer, contact K-Electric (118) or NEPRA.</p>
     </div>
+
+    <!-- Block 1 (F5): the message from our checks. Only when something is worth checking. -->
+    <section id="ask-ke" hidden>
+      <h3>Ask K-Electric about it</h3>
+      <div id="ask-start">
+        <p>To write the message, the numbers you confirmed are sent to our server again. They are not saved.</p>
+        <label class="tick"><input type="checkbox" id="compared-tick" autocomplete="off" aria-describedby="ask-message"> <span>I compared these numbers with my bill.</span></label>
+        <p class="message" id="ask-message" aria-live="assertive"></p>
+        <button type="button" class="primary" id="write-button">Write my message</button>
+      </div>
+      <div id="draft" hidden>
+        <h3 id="draft-heading" tabindex="-1">Your message to K-Electric</h3>
+        <p class="notice" id="may-go-up" hidden>On this bill you were charged less than the official rates give. If K-Electric corrects it, you may have to pay more.</p>
+        <p class="notice" id="many-points" hidden>Many points at once often mean that a number was misread. Please compare your bill again before you send this.</p>
+        <p>Fill in the words in [brackets]. What you type here stays in your browser and is not sent to us.</p>
+        <p>This draft lists only the items our checks flagged. Review it before sending. The app never sends anything for you.</p>
+        <div data-role="message-box">
+          <label for="draft-subject">Subject</label>
+          <input type="text" id="draft-subject" autocomplete="off" spellcheck="false" writingsuggestions="false">
+          <button type="button" id="draft-subject-copy">Copy subject</button>
+          <p class="message" id="draft-subject-copied" aria-live="polite"></p>
+        </div>
+        <div data-role="message-box">
+          <label for="draft-body">Message</label>
+          <textarea id="draft-body" rows="24" autocomplete="off" spellcheck="false" writingsuggestions="false"></textarea>
+          <button type="button" class="primary" id="draft-body-copy">Copy message</button>
+          <p class="message" id="draft-body-copied" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
     <div class="buttons">
       <button type="button" class="primary" id="fix-button">Fix a number</button>
       <button type="button" id="another-button">Check another bill</button>
@@ -1012,6 +1060,37 @@
         ["Difference", "Rs " + MONEY.format(total.difference)],
       ];
     }
+
+    // --- the message to K-Electric (F5) ---
+
+    // From this many points on, the page asks the person to compare the bill
+    // once more: ONE misread number, e.g. the units, sets off several checks
+    // at once, while each made-up error of our test bills gives one point.
+    const MANY_POINTS = 5;
+
+    function isManyPoints(points) {
+      return points >= MANY_POINTS;
+    }
+
+    // May the reply of /complaint still be shown? Only if no newer request and
+    // no reset came after it (each makes the number go up), and the person is
+    // still looking at the result (step 4).
+    function draftStillWanted(sentNumber, numberNow, step) {
+      return sentNumber === numberNow && step === 4;
+    }
+
+    // Beginnings of the words the person has to fill in.
+    const TO_FILL_IN = ["[your", "[bill month]", "[describe"];
+
+    // What to say after a copy button. "Copied." only when the browser said so.
+    // (true, "Phone: [your phone number]") -> the reminder; (false, ...) -> copy it yourself.
+    function copyWords(copied, text) {
+      if (copied !== true) {
+        return "Please copy the marked text yourself.";
+      }
+      const unfinished = TO_FILL_IN.some(function (words) { return text.indexOf(words) !== -1; });
+      return unfinished ? "Copied. Don't forget the words in [brackets]." : "Copied.";
+    }
     // --- end of pure helpers ---
 
     const STEP_IDS = ["step-1", "step-2", "step-3", "step-4"];
@@ -1040,6 +1119,17 @@
     const checkMessage = document.getElementById("check-message");
     const report = document.getElementById("report");
     const reportNote = document.getElementById("report-note");
+    const askKe = document.getElementById("ask-ke");
+    const askStart = document.getElementById("ask-start");
+    const comparedTick = document.getElementById("compared-tick");
+    const askMessage = document.getElementById("ask-message");
+    const writeButton = document.getElementById("write-button");
+    const draftBox = document.getElementById("draft");
+    const draftHeading = document.getElementById("draft-heading");
+    const draftSubject = document.getElementById("draft-subject");
+    const draftBody = document.getElementById("draft-body");
+    const mayGoUp = document.getElementById("may-go-up");
+    const manyPoints = document.getElementById("many-points");
     const usageDetails = document.getElementById("usage-details");
     const otherNumbers = document.getElementById("other-numbers");
     const hintsBox = document.getElementById("hints");
@@ -1057,8 +1147,10 @@
 
     const EXTRACT_URL = "/api/v1/bills/extract";
     const CHECK_URL = "/api/v1/bills/check";
+    const COMPLAINT_URL = "/api/v1/bills/complaint";
     const WAITING = "Reading your bill... this can take up to a minute.";
     const CHECKING = "Checking...";
+    const WRITING = "Writing your message...";
     const STALE = "You changed a number. Check again.";
     const COULD_NOT_CHECK = "We could not check these:";
     const PHOTO_ZOOM = 2.5;  // times larger than the fitted photo
@@ -1085,6 +1177,13 @@
     let reading = false;
     // A check is free, but a second click while waiting still sends nothing.
     let checking = false;
+    // The very bill that gave the shown result; the message is written from it.
+    let shownBill = null;
+    // Goes up with every request for a message and every reset (see draftStillWanted).
+    let draftNumber = 0;
+    // Goes up with every copy, edit and reset, so a slow "Copied." cannot
+    // appear next to a text that is no longer the one copied.
+    let copyNumber = 0;
     // What step 2 works with: { kind, pdfFile, picture, small, boxes }.
     let chosen = null;
     // Goes up with every chosen file, so a slow photo cannot replace a later one.
@@ -1811,6 +1910,7 @@
       report.hidden = true;
       reportNote.hidden = true;
       report.replaceChildren();
+      resetDraft();
     }
 
     // --- hints: what does not fit together (F6) ---
@@ -1949,12 +2049,18 @@
 
     // --- Yes, show my result ---
 
-    function postCheck(bill) {
-      return fetch(CHECK_URL, {
+    // The only two requests with numbers: /check and /complaint. `bill` always
+    // comes from the boxes of step 3 or from a read, never from a message box.
+    function postBill(url, bill) {
+      return fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ document_type: "ke_bill", bill: bill }),
       });
+    }
+
+    function postCheck(bill) {
+      return postBill(CHECK_URL, bill);
     }
 
     billForm.addEventListener("submit", async function (event) {
@@ -2016,6 +2122,7 @@
         return;
       }
       checkMessage.textContent = "";
+      shownBill = bill;
       showReport(reply);
     }
 
@@ -2045,10 +2152,117 @@
           report.append(sourceBlock(reply.tariff));
         }
         reportNote.hidden = false;
+        askKe.hidden = reply.overall !== "worth_checking";
       }
       report.hidden = false;
       showStep(4);
     }
+
+    // --- step 4: the message to K-Electric (F5) ---
+
+    // Back to the start: no tick, no text, hidden. Called whenever the report
+    // goes away, so a message can never stand next to another result.
+    function resetDraft() {
+      draftNumber += 1;  // a reply still on its way is dropped
+      shownBill = null;
+      askKe.hidden = true;
+      askStart.hidden = false;
+      comparedTick.checked = false;
+      askMessage.textContent = "";
+      writeButton.disabled = false;
+      draftBox.hidden = true;
+      draftSubject.value = "";
+      draftBody.value = "";
+      clearCopyLines();
+    }
+
+    writeButton.addEventListener("click", async function () {
+      if (writeButton.disabled || shownBill === null) {
+        return;  // a second click while waiting sends nothing
+      }
+      const problem = tickProblem(comparedTick.checked);
+      askMessage.textContent = problem;
+      if (problem) {
+        return;
+      }
+      draftNumber += 1;
+      const sentNumber = draftNumber;
+      writeButton.disabled = true;
+      askMessage.textContent = WRITING;
+      let response;
+      let reply = null;
+      try {
+        response = await postBill(COMPLAINT_URL, shownBill);
+        reply = await response.json();
+      } catch (error) {
+        reply = null;
+      }
+      if (!draftStillWanted(sentNumber, draftNumber, currentStep)) {
+        return;  // too late: dropped without a word
+      }
+      writeButton.disabled = false;
+      if (!response) {
+        askMessage.textContent = "The message could not be written. Please check your connection and try again.";
+      } else if (!response.ok || reply === null) {
+        askMessage.textContent = messageForError(response.status, reply);
+      } else if (reply.status === "draft") {
+        showDraft(reply);
+      } else {
+        // "refused" or "nothing_flagged": the server's sentence, no message boxes.
+        askMessage.textContent = reply.message;
+      }
+    });
+
+    function showDraft(reply) {
+      askMessage.textContent = "";
+      mayGoUp.hidden = reply.may_go_up !== true;
+      manyPoints.hidden = !isManyPoints(reply.points);
+      draftSubject.value = reply.subject;
+      draftBody.value = reply.body;
+      // The tick and the button go away: a second message would overwrite
+      // what the person typed into the first one.
+      askStart.hidden = true;
+      draftBox.hidden = false;
+      draftHeading.focus();
+    }
+
+    // Copies what is in the box NOW, with everything the person typed. This is
+    // the only place that reads a message box.
+    async function copyBox(box, line) {
+      clearCopyLines();
+      const thisCopy = copyNumber;
+      const text = box.value;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (error) {
+        copied = false;  // not allowed, or this browser has no clipboard
+      }
+      if (thisCopy !== copyNumber) {
+        return;
+      }
+      if (!copied) {
+        box.focus();
+        box.select();
+      }
+      line.textContent = copyWords(copied, text);
+    }
+
+    const MESSAGE_BOXES = ["draft-subject", "draft-body"];
+
+    function clearCopyLines() {
+      copyNumber += 1;
+      MESSAGE_BOXES.forEach(function (id) { document.getElementById(id + "-copied").textContent = ""; });
+    }
+
+    MESSAGE_BOXES.forEach(function (id) {
+      const box = document.getElementById(id);
+      const line = document.getElementById(id + "-copied");
+      document.getElementById(id + "-copy").addEventListener("click", function () { copyBox(box, line); });
+      // After an edit the clipboard holds an older text: "Copied." goes away.
+      box.addEventListener("input", clearCopyLines);
+    });
 
     function verdictBlock(words) {
       const block = make("div");
