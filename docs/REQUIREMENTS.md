@@ -191,3 +191,21 @@ Server: `app/services/complaint.py` (pure functions), `app/api/bills.py`. Page: 
 
 What F5 changes in earlier criteria: F3 AC10 (the 64 KB limit holds for a second path), F6 B7 (step 4 now has the two blocks and "Where to send it" above its last buttons).
 Not built: AI text, sending for the user, mailto link, Urdu text, PDF, storage.
+
+## The new look (design B, top bar) — FINAL (28 Dec 2026; decisions in ADR-024) — version 0.9.0
+Page: `app/templates/index.html` only, and in it no change between `<script>` and `</script>`. Tests: `tests/integration/test_page_look.py`; layout, focus and the black boxes are measured in headless Chrome.
+**US-L.1** As a customer on a laptop, I want a page that uses my whole screen and shows the answer at once, so I don't have to search for it.
+
+| # | Acceptance criterion | Test type |
+|---|---|---|
+| L1 | From 960 px: header and progress bar over the whole width, steps 1 to 4 in two columns. Below 960 px: one column in the order of the page. No sideways scroll from 320 to 1920 px. Lines of text have at most about 80 characters; boxes keep their full width | integration + browser |
+| L2 | The bar marks the visible step and shows a tick for the steps before it, also after "Back", "Fix a number" and "Check another bill". It is `aria-hidden`, because each heading already says "Step 2 of 4" | integration + browser |
+| L3 | Step 2 with a photo: photo left, tools right, "Reading your bill..." under the button. With a PDF: one column. The canvas has no border and no padding: its rectangle is exactly the picture | integration + browser (pixels of the sent picture) |
+| L4 | The result box: green for ok, orange for worth_checking, grey for incomplete. A refusal keeps its light orange box. The words carry the meaning. Contrast of text at least 4.5 to 1 | integration + browser |
+| L5 | "Ask K-Electric about it" disappears as soon as "Your message to K-Electric" is shown. No gap in the lines of the three totals | integration + browser |
+| L6 | Buttons at least 44 px high. With the keyboard the focus is always visible | integration + browser |
+| L7 | The comment at the top of the page explains the new parts. No rule that only overrides another new rule, no unused class | integration + review |
+| L8 | Step 1 has a hint for laptop users, shown only with a mouse. "Where to send it" names the limit of 14 days from the back of the bill. Both word for word from docs/LEGAL_TEXT.md | integration + browser |
+| L9 | The example is open and has the same places as a real bill: 10 black boxes, made-up names and numbers, right sums, "Made-up example" in the picture and below it. At most 36rem wide; on a laptop the whole drawing fits on the screen | integration + browser |
+
+What the new look changes in earlier criteria: F6 A2 (the example is open and has the places of a real bill), F6 A4 (the picture is at most 70% of the screen height only below 960 px; from 960 px on it stands beside the tools and may use the height of the screen), F5 B10 (one more line).
