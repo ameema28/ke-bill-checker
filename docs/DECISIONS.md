@@ -299,3 +299,25 @@ Format: Context (why we had to decide) · Options · Decision · Consequences.
   - It asks and does not accuse. If the bill is below the official rates, the page warns that a correction may cost more.
   - English only. It does not know K-Electric's own rules for complaints.
   - The contact details are fixed text with a date. Somebody has to check them by hand from time to time.
+
+## ADR-024 The new look: a top bar and two columns — 28 Dec 2026 — Accepted (updates ADR-019, ADR-022)
+- **Context:** on a laptop the page was one narrow column, and the answer stood somewhere in it. The logic of the page is tested and live, so the look may change and the script may not. It must stay identical, character by character.
+- **Options and decisions:**
+  1. **Where the progress is shown.**
+     - *A bar at the top, over the whole width (chosen by Amy, 27 Dec 2026).* The result stands over the whole width too, so it is seen first.
+     - A bar at the side. It takes width away from the photo and the result on every screen. Rejected.
+  2. **How the bar knows the step.**
+     - *The CSS looks which step is not hidden, with `:has()` (chosen).* The script already hides and shows the steps, so it needs no change.
+     - The script sets a class. It would change tested code, and the script would then know the look (against ADR-019). Rejected.
+  3. **The example in step 1.** Every customer has the same K-Electric bill, so the drawing now has the same places as a real one, with 10 black boxes, and it is open from the start.
+     - *A drawing with made-up names and numbers (chosen).* It says "Made-up example" inside the picture and below it.
+     - A photo of a real bill with covered details. It would be public forever, one badly covered detail could not be taken back, and the design is K-Electric's own. Rejected.
+- **How it is built:**
+  - Only `app/templates/index.html` changes: the CSS, a header, the bar and a few boxes around existing parts. No framework, no web font, no picture file. A test keeps the SHA-256 of the script.
+  - From 60rem (960 px) on there are two columns. Below that, everything stands in the order of the page.
+  - In step 2 and step 4 `display: contents` lets the inner parts stand in the grid of the step. So "Reading your bill..." is directly under its button and not below a tall photo.
+  - The canvas has no border and no padding in any layout. The script takes its rectangle for the picture, so 10 px of padding would put every black box in the wrong place.
+- **Consequences:**
+  - In a browser without `:has()` the bar marks no step, and steps 2 and 4 stay in one column. The ring around the photo in step 3 is missing there too, as it was before for everyone. Everything still works.
+  - The colours of the result box (green, orange, grey) only repeat what the words say.
+  - Whoever changes the script on purpose must also change the SHA-256 in `tests/integration/test_page_look.py`.

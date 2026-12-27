@@ -24,7 +24,8 @@ Photo or PDF of a bill → you cover your personal details → AI reads the numb
 | F3 | Correction form, arithmetic checks, polite refusals | live (25 Dec 2026, version 0.5.0) |
 | F4 | Official rate checks, expected vs charged, report | live (26 Dec 2026, version 0.6.0) |
 | F6 | The page in 4 steps, personal details covered in the browser | live (26 Dec 2026, version 0.7.0) |
-| F5 | A ready message to K-Electric about the flagged items, and a general one | built (27 Dec 2026, version 0.8.0), not live yet |
+| F5 | A ready message to K-Electric about the flagged items, and a general one | live (27 Dec 2026, version 0.8.0) |
+| New look | A bar with the 4 steps, two columns on a laptop, the result first in a coloured box (style only) | built (28 Dec 2026, version 0.9.0), not live yet |
 
 ## What works today
 
@@ -325,11 +326,13 @@ python tools/make_bill_images.py --split all --out eval/images
 - Since 0.7.0 the page sends photos as a new JPEG. The dev and held-out runs used PNG images sent directly, so
   this step is not part of those results.
 - The page needs JavaScript. Without it nothing can be sent, on purpose.
-- The page was tested on one Android phone and in Chrome on a PC, not on an iPhone.
+- The page was tested on one Android phone (version 0.7.0) and in Chrome on a PC, not on an iPhone. The new look
+  (0.9.0) was only tested in Chrome on a PC so far. In an old browser the bar at the top may mark no step.
 - On a touch-only device there is no way to draw a box with a screen reader.
 - The message to K-Electric repeats the numbers you confirmed. If one of them is wrong, the message is wrong too, so
   the page asks you to compare first and warns you at 5 points or more: one misread number can set off several points.
-- The message is in English only. It does not know K-Electric's own rules for complaints, such as forms or time limits.
+- The message is in English only. It does not know K-Electric's own rules for complaints, such as forms.
+  The page repeats one time limit from the back of the bill (line 5): 14 days for corrections. It does not count the days.
 - The contact details are fixed text, checked on 27 Dec 2026. They can go out of date.
 - The cost cap and the per-minute limit are shared by everyone. A Vercel firewall rule (at most 10 reads per
   connection in 10 minutes, `docs/DEPLOY.md` section 5) slows one person down, but someone who keeps reading

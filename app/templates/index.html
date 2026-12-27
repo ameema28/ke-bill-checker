@@ -3,9 +3,9 @@
 <!--
   The one page, in 4 steps (F6, ADR-022): add the bill, cover personal details,
   confirm a few numbers, see the result with a message to K-Electric (F5,
-  ADR-023). The covering happens here, in the
-  browser: for a photo only a new picture with the black boxes painted into it
-  is ever sent, never the original file.
+  ADR-023). The covering happens here, in the browser: for a photo only a new
+  picture with the black boxes painted into it is ever sent, never the original
+  file.
   Every legal sentence here is copied from docs/LEGAL_TEXT.md; change it there first.
 
   Look and logic are kept apart, so the page can be restyled without touching
@@ -22,6 +22,19 @@
     are in no form, and autocomplete, spell check and writing suggestions are
     off, because some browsers send typed text away for these.
 
+  The look (ADR-024) is only CSS and a few extra boxes around the parts:
+  - The coloured bar at the top shows the 4 steps. The script does not know it:
+    the CSS rule :has() looks which step is not hidden, marks it and puts a tick
+    on the ones before. The bar is hidden from screen readers, because each
+    heading already says "Step 2 of 4".
+  - From 60rem (960 px) on there are two columns: .two in step 1, the section
+    itself in step 2, .compare in step 3 and .outcome in step 4. On a smaller
+    screen these boxes do nothing and everything stands in the order below.
+  - In a browser that does not know :has(), the bar marks no step, and steps 2
+    and 4 stay in one column. Everything still works.
+  - The extra boxes have no indentation of their own, so a comparison with an
+    older version shows only the real changes.
+
   Without JavaScript nothing can be sent: the file inputs are in no form and
   have no name, and their buttons are shown by the script's last line.
 -->
@@ -30,53 +43,88 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KE Bill Checker</title>
   <style>
-    /* One accent colour. It is on purpose not a K-Electric colour. */
-    :root { --accent: #5a3d8a; --accent-soft: #f3eff9; --line: #c9c4d1; --text: #22202a; --quiet: #5c5866; }
+    /* One accent colour. It is on purpose not a K-Electric colour. The script has the same value for the canvas (ACCENT). */
+    :root {
+      --accent: #5a3d8a; --accent-deep: #46306d; --accent-soft: #f3eff9; --on-accent: #ece5f7;
+      --line: #c9c4d1; --text: #22202a; --quiet: #5c5866; --card: #faf9fc;
+      --good: #1f6b2e; --look: #a34700; --unsure: #55505f; /* the result box: ok, worth checking, incomplete */
+      --edge: 1rem; /* the free space left and right of everything */
+    }
     /* A hidden element stays hidden even if a later rule gives it grid or flex. */
     [hidden] { display: none !important; }
     *, *::before, *::after { box-sizing: border-box; }
-    body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 0 auto; padding: 1rem; line-height: 1.5; color: var(--text); background: #fff; }
-    h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
-    h2 { font-size: 1.3rem; margin: 0.75rem 0 0.5rem; }
-    h2:focus { outline: 3px solid var(--accent); outline-offset: 4px; }
+    body { font-family: system-ui, sans-serif; margin: 0; line-height: 1.5; color: var(--text); background: #fff; }
+    h1 { font-size: 1.25rem; margin: 0; }
+    h2 { font-size: 1.3rem; margin: 0; }
+    /* The script moves the focus to a step's heading. The ring is only for people who use the keyboard. */
+    h2:focus { outline: none; }
+    h2:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
     a { color: var(--accent); }
-    .banner { border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0 0 1rem; font-size: 0.95rem; }
-    .promise { font-weight: bold; }
-    .quiet { color: var(--quiet); font-size: 0.95rem; }
+
+    /* The header with the progress bar. The bar is decoration: the headings say "Step 2 of 4". */
+    .top { background: var(--accent); color: #fff; padding: var(--edge) var(--edge) 0.75rem; }
+    .banner { color: var(--on-accent); margin: 0.15rem 0 0.6rem; font-size: 0.85rem; }
+    .progress { list-style: none; display: flex; margin: 0; padding: 0; counter-reset: step; }
+    /* Four colours of an item: its text, the disc, the number in the disc, the line below it (wide screens only). */
+    .progress li { --ink: var(--on-accent); --disc: transparent; --digit: var(--on-accent); --under: transparent; }
+    .progress li { counter-increment: step; flex: 1; display: grid; justify-items: center; align-content: start; gap: 0.2rem; text-align: center; font-size: 0.78rem; line-height: 1.2; color: var(--ink); }
+    .progress li::before { content: counter(step); display: grid; place-items: center; width: 2rem; height: 2rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--disc); color: var(--digit); font-size: 0.95rem; font-weight: bold; }
+    /* The script only hides and shows the steps; :has() looks which one is visible. */
+    body:has(#step-1:not([hidden])) .progress li:nth-child(1),
+    body:has(#step-2:not([hidden])) .progress li:nth-child(2),
+    body:has(#step-3:not([hidden])) .progress li:nth-child(3),
+    body:has(#step-4:not([hidden])) .progress li:nth-child(4) { --ink: #fff; --disc: #fff; --digit: var(--accent); --under: #fff; font-weight: bold; }
+    /* A tick for every step before the visible one. */
+    body:has(#step-2:not([hidden])) .progress li:nth-child(-n+1)::before,
+    body:has(#step-3:not([hidden])) .progress li:nth-child(-n+2)::before,
+    body:has(#step-4:not([hidden])) .progress li:nth-child(-n+3)::before { content: "\2713"; }
+
+    main { padding: var(--edge); }
+    main > section { position: relative; }
+    main > section > h2 { width: fit-content; max-width: calc(100% - 5.5rem); margin: 0 0 1rem; scroll-margin-top: 1rem; }
+    /* "Back" stands at the right end of the heading's line. */
+    [id^="back-to-"] { position: absolute; top: -0.35rem; right: 0; }
+    #continue-button { margin-bottom: 1rem; }
+    .card, #bill-form, #ask-ke, #where-to-send { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; margin: 0 0 1rem; }
     .notice { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 0.5rem 0.75rem; margin-bottom: 1rem; }
+    /* Lines of text stay short enough to read; the boxes around them keep their full width. */
+    main p:not(.notice, #file-message), main li, .tick span { max-width: 62ch; }
+    p.notice { padding-right: max(0.75rem, 100% - 62ch); }
+    .promise { font-weight: bold; margin-top: 0; }
+    .quiet { color: var(--quiet); font-size: 0.95rem; }
     .notice p { margin: 0.25rem 0; }
     .message { font-weight: bold; margin: 0.5rem 0; }
     .message:empty { display: none; }
-    /* Stays in view: a file can be chosen from further down the page. */
-    #file-message { position: sticky; top: 0; background: #fff; padding: 0.5rem 0; }
+    /* Stays in view, above everything else: a file can be chosen from further down the page. */
+    #file-message { position: sticky; top: 0; z-index: 1; background: #fff; padding: 0.5rem 0; }
 
     /* Big enough to tap on a phone: at least 44 px high. */
     button { font: inherit; min-height: 44px; padding: 0.5rem 1rem; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; }
     button.primary { background: var(--accent); color: #fff; font-weight: bold; }
     button.large { display: block; width: 100%; min-height: 64px; margin: 0 0 0.75rem; font-size: 1.15rem; }
     button:disabled { opacity: 0.6; cursor: default; }
-    button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-    [id^="back-to-"] { margin: 0.5rem 0 0.75rem; }
-    #privacy { margin-top: 1.5rem; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
     /* A device with a mouse has no phone camera to open. */
     @media (hover: hover) and (pointer: fine) { #camera-button { display: none; } }
+    /* And the other way round: the hint for a laptop is not for a phone. "not all and" is also understood by older browsers. */
+    @media not all and (hover: hover) and (pointer: fine) { #laptop-hint { display: none; } }
 
     /* Step 2: covering */
-    fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+    fieldset.plain { border: 0; margin: 0 0 1.25rem; padding: 0; min-width: 0; }
     /* No border or padding on the canvas: its rectangle must be exactly the picture. */
     #cover-canvas { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; cursor: crosshair; }
     /* Only while "Draw a box" is on: one finger draws and two fingers zoom. Otherwise a finger scrolls as usual. */
     #cover-canvas[data-drawing="on"] { touch-action: pinch-zoom; outline: 4px solid var(--accent); }
     /* Moving a box needs a keyboard, which a touch-only device does not have. */
     @media (hover: none) and (pointer: coarse) { #add-box, #keyboard-help { display: none; } }
-    .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.5rem; }
+    .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 1.5rem; }
     .lists h3 { font-size: 1.05rem; margin: 0.75rem 0 0.25rem; }
     .lists ul { margin: 0; padding-left: 1.25rem; }
     .tick { display: flex; gap: 0.75rem; align-items: flex-start; min-height: 44px; padding: 0.5rem 0; }
     .tick input { width: 1.5rem; height: 1.5rem; flex: none; margin: 0; accent-color: var(--accent); }
     figure { margin: 0.5rem 0; }
-    figure svg { display: block; width: 100%; max-width: 22rem; height: auto; border: 1px solid var(--line); }
+    figure svg { display: block; width: 100%; max-width: 36rem; height: auto; margin: 0 auto; border: 1px solid var(--line); }
 
     /* The correction form */
     fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 1rem; padding: 0.5rem 0.75rem 0.75rem; min-width: 0; }
@@ -94,13 +142,15 @@
     [data-role="empty"] { color: var(--quiet); font-style: italic; margin: 0.25rem 0; }
     [data-role="remove"] { margin-top: 0.5rem; font-size: 0.9rem; }
     [data-add] { font-size: 0.9rem; margin-top: 0.25rem; }
-    details { border: 1px solid var(--line); border-radius: 6px; padding: 0 0.75rem; margin: 0 0 1rem; }
-    details[open] { padding-bottom: 0.75rem; }
+    details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0 1rem; margin: 0 0 1rem; }
+    details[open] { padding-bottom: 1rem; }
     summary { font-weight: bold; cursor: pointer; padding: 0.6rem 0; min-height: 44px; }
     #check-message { font-weight: bold; }
 
     /* Step 3: the photo above the numbers on a phone, beside them on a wide screen. */
     #photo-box { overflow: auto; max-height: 45vh; border: 1px solid var(--line); border-radius: 6px; background: #f6f6f6; }
+    /* The box cuts off everything outside it, also the button's own focus ring. So the box shows the ring. */
+    #photo-box:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
     #photo-button { display: block; width: 100%; min-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; }
     #covered-photo { display: block; max-width: 100%; max-height: 45vh; margin: 0 auto; }
     [data-zoom="large"] #photo-button { width: max-content; cursor: zoom-out; }
@@ -109,17 +159,10 @@
     #hints li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
     [data-list="meter_rows_key"] { margin: 0.75rem 0; }
     #other-numbers { margin-top: 1rem; }
-    @media (min-width: 60rem) {
-      body { max-width: 72rem; }
-      #step-1, #step-2, #step-4, #privacy { max-width: 48rem; }
-      .compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-      .photo-side { position: sticky; top: 1rem; }
-      #photo-box, #covered-photo { max-height: 80vh; }
-    }
 
     /* The report: words carry the meaning, colour only helps. */
-    #report { margin: 1.5rem 0; }
-    #report article { border-left: 6px solid #999; background: #f6f6f6; padding: 0.5rem 0.75rem; margin: 0 0 0.75rem; }
+    #report { margin: 0 0 1rem; }
+    #report article { border-left: 6px solid #999; border-radius: 10px; background: #f6f6f6; padding: 0.5rem 1rem; margin: 0 0 0.75rem; }
     #report article h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
     #report article p { margin: 0.25rem 0; }
     #report ul { margin: 0.25rem 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
@@ -127,14 +170,22 @@
     #report article[data-status="cant_check"] { border-left-color: #777; background: #f1f1f1; }
     #report article[data-status="ok"] { border-left-color: #2e7d32; background: #edf7ee; }
     #report li[data-status="warn"] { font-weight: bold; }
-    #report[data-status="refused"] { border: 1px solid #8a4b00; background: #fdf4ea; padding: 0.5rem 0.75rem; }
-    /* Expected vs charged (F4). The table scrolls inside its box, never the page. */
+    #report[data-status="refused"] { border: 2px solid #8a4b00; border-radius: 10px; background: #fdf4ea; padding: 0.5rem 1rem; }
+    /* The answer. The colour only repeats what the words say. */
+    #report [data-role="verdict"] { background: var(--unsure); color: #fff; border-radius: 10px; padding: 1rem 1.25rem; margin: 0 0 1rem; }
+    #report[data-status="ok"] [data-role="verdict"] { background: var(--good); }
+    #report[data-status="worth_checking"] [data-role="verdict"] { background: var(--look); }
+    #report [data-role="verdict"] h3 { font-size: 1.5rem; margin: 0; }
+    #report [data-role="verdict"] p { margin: 0.25rem 0 0; }
+    /* What was charged against the official rates, as three lines. */
     #report section { margin: 0 0 1rem; }
     #report h3 { font-size: 1.05rem; }
-    #report [data-role="verdict"] h3 { font-size: 1.5rem; margin: 0.5rem 0; }
-    #report dl { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; margin: 0.75rem 0 0.25rem; font-size: 1.05rem; }
+    #report [data-role="totals"] { border: 1px solid var(--line); border-radius: 10px; padding: 0.25rem 1rem 0.5rem; }
+    #report dl { display: grid; grid-template-columns: 1fr auto; margin: 0.25rem 0; font-size: 1.05rem; }
     #report dt, #report dd { margin: 0; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
     #report dd { text-align: right; font-weight: bold; }
+    #report dt:last-of-type, #report dd:last-of-type { border-bottom: 0; font-size: 1.2rem; font-weight: bold; }
+    /* Expected vs charged (F4). The table scrolls inside its box, never the page. */
     [data-role="table-scroll"] { overflow-x: auto; max-width: 100%; }
     #report table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
     #report caption { text-align: left; font-size: 0.9rem; color: #444; padding-bottom: 0.25rem; }
@@ -143,22 +194,76 @@
     #report a { overflow-wrap: anywhere; }
 
     /* Step 4: the message to K-Electric (F5). */
-    #ask-ke, #where-to-send { border: 1px solid var(--line); border-radius: 6px; padding: 0 0.75rem 0.75rem; margin: 0 0 1rem; }
     #where-to-send ul { margin: 0.25rem 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
-    #ask-ke h3, #where-to-send h3 { font-size: 1.05rem; margin: 0.6rem 0; }
+    #ask-ke h3, #where-to-send h3 { font-size: 1.05rem; margin: 0 0 0.6rem; }
+    /* Once the message is written, its own heading is enough. */
+    #ask-ke:has(#draft:not([hidden])) > h3 { display: none; }
     #draft-heading:focus { outline: 3px solid var(--accent); outline-offset: 4px; }
     [data-role="message-box"] { margin: 0.75rem 0; }
     [data-role="message-box"] label { display: block; font-weight: bold; }
     [data-role="message-box"] input, [data-role="message-box"] textarea { display: block; width: 100%; min-height: 44px; margin: 0.25rem 0 0.5rem; padding: 0.5rem; font: inherit; color: inherit; border: 1px solid var(--accent); border-radius: 6px; }
     /* As tall as its text, so there is no second scroll bar on a phone. A browser that does not know field-sizing uses the rows of the box. */
     [data-role="message-box"] textarea { field-sizing: content; min-height: 16rem; resize: vertical; }
-    input:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     footer { margin-top: 2rem; font-size: 0.9rem; }
+
+    /* A laptop: the whole width is used. A phone keeps one column in the order of the page. */
+    @media (min-width: 60rem) {
+      :root { --edge: 2.5rem; }
+      .top { display: grid; grid-template-columns: 1fr auto; column-gap: 2rem; align-items: center; padding: 0.75rem 0 0; }
+      h1 { font-size: 1.5rem; padding-left: var(--edge); }
+      .banner { margin: 0; padding-right: var(--edge); }
+      .progress { grid-column: 1 / -1; margin-top: 0.75rem; padding: 0 var(--edge); background: var(--accent-deep); }
+      .progress li { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0; border-bottom: 5px solid var(--under); font-size: 1rem; }
+      .progress li::before { width: 1.8rem; height: 1.8rem; }
+      main { padding: 1.25rem var(--edge); }
+
+      /* Step 1: buttons and tips on the left, the example on the right. The drawing fits on the screen. */
+      .two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 1.5rem; align-items: start; }
+      figure svg { max-width: min(36rem, 62vh); }
+
+      /* Step 2 with a photo: the photo on the left, everything else beside it, also "Reading your bill...".
+         "contents" lets the parts of the two inner boxes stand in this grid themselves.
+         The last row takes the free height, so a tall photo does not pull the texts apart. */
+      #step-2:has(#photo-tools:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: repeat(18, auto) 1fr; column-gap: 1.5rem; margin-bottom: 1.25rem; }
+      #step-2:has(#photo-tools:not([hidden])) :is(#cover-controls, #photo-tools) { display: contents; }
+      #step-2:has(#photo-tools:not([hidden])) > *, #step-2:has(#photo-tools:not([hidden])) :is(#cover-controls, #photo-tools) > * { grid-column: 2; }
+      #step-2:has(#photo-tools:not([hidden])) > h2 { grid-column: 1 / -1; }
+      #step-2:has(#photo-tools:not([hidden])) #cover-canvas { grid-column: 1; grid-row: 2 / -1; align-self: start; justify-self: center; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); }
+      #step-2:has(#photo-tools:not([hidden])) #read-button { margin-bottom: 0.75rem; }
+      #photo-tools > p { margin: 0 0 0.4rem; }
+      .tick { margin-top: 0.75rem; }
+
+      /* Step 3: the photo beside the numbers. */
+      #step-3 > .notice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 0 1.5rem; }
+      .compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+      .photo-side { position: sticky; top: 1rem; }
+      #photo-box, #covered-photo { max-height: 80vh; }
+
+      /* Step 4 with a report: the answer over the whole width, the report on the left, the message on the right.
+         Here too, "contents" lets the parts of the report stand in this grid themselves. */
+      .outcome:has(#report-note:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: repeat(24, auto) 1fr; column-gap: 1.5rem; align-items: start; }
+      .outcome:has(#report-note:not([hidden])) :is(.result, #report) { display: contents; }
+      .outcome:has(#report-note:not([hidden])) :is(.result > *, #report > *) { grid-column: 1; }
+      .outcome:has(#report-note:not([hidden])) #report > [data-role="verdict"] { grid-column: 1 / -1; }
+      .outcome:has(#report-note:not([hidden])) .next { grid-column: 2; grid-row: 2 / -1; }
+      #report [data-role="verdict"] h3 { font-size: 1.9rem; }
+    }
   </style>
 </head>
 <body>
+  <header class="top">
   <h1>KE Bill Checker</h1>
   <p class="banner">Unofficial — not affiliated with K-Electric. Information only, not financial or legal advice.</p>
+  <!-- Decoration: each step's heading already says "Step 2 of 4". The CSS sees which step is shown. -->
+  <ol class="progress" aria-hidden="true">
+    <li>Add your bill</li>
+    <li>Cover details</li>
+    <li>Confirm numbers</li>
+    <li>Your result</li>
+  </ol>
+  </header>
+
+  <main>
   <noscript><p class="notice">This page needs JavaScript to cover your personal details before anything is sent. Without JavaScript nothing can be sent.</p></noscript>
 
   <!-- aria-live makes screen readers announce the message when it changes. -->
@@ -166,11 +271,14 @@
 
   <section id="step-1">
     <h2 tabindex="-1">Step 1 of 4: Add your bill</h2>
+    <div class="two">
+    <div class="card">
     <p class="promise">Cover your personal details first. Only the covered picture is sent to the AI service. We never save your bill.</p>
     <div id="start-buttons" hidden>
       <button type="button" class="large primary" id="camera-button">Take a photo</button>
       <button type="button" class="large primary" id="file-button">Choose a file</button>
       <p class="quiet">A JPEG or PNG photo, or a PDF up to {{ max_upload_mb }} MB. You cover your details in the next step.</p>
+      <p class="quiet" id="laptop-hint">To take a photo, open this page on your phone. Or take the photo with your phone, send it to this laptop and choose it here.</p>
     </div>
     <!-- No name and no form: a browser can never post these files by itself. -->
     <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
@@ -182,42 +290,115 @@
       <li>Use good light, without shadow.</li>
       <li>Fit the whole page in the photo.</li>
     </ul>
+    </div><!-- .card -->
 
-    <details>
+    <details open>
       <summary>See an example</summary>
       <figure>
-        <!-- Everything here is made up: layout, names and numbers. -->
-        <svg viewBox="0 0 320 400" role="img" aria-labelledby="example-title" font-family="sans-serif" font-size="11">
-          <title id="example-title">Made-up example of a bill: name, address, CNIC, account and meter number are covered with black boxes; month, readings, units and amounts stay visible.</title>
-          <rect width="320" height="400" fill="#fff"/>
-          <text x="16" y="26" font-size="15" font-weight="bold">Electricity bill</text>
-          <text x="304" y="26" text-anchor="end">Made-up example</text>
-          <line x1="16" y1="36" x2="304" y2="36" stroke="#999"/>
-          <text x="16" y="56">Name and address</text>
-          <rect x="130" y="44" width="174" height="32" fill="#000"/>
-          <text x="16" y="94">CNIC number</text>
-          <rect x="130" y="83" width="174" height="15" fill="#000"/>
-          <text x="16" y="114">Account number</text>
-          <rect x="130" y="103" width="174" height="15" fill="#000"/>
-          <text x="16" y="134">Meter number</text>
-          <rect x="130" y="123" width="174" height="15" fill="#000"/>
-          <line x1="16" y1="150" x2="304" y2="150" stroke="#999"/>
-          <text x="16" y="170">Bill month</text><text x="304" y="170" text-anchor="end">Jan-30</text>
-          <text x="16" y="190">Previous reading</text><text x="304" y="190" text-anchor="end">1000</text>
-          <text x="16" y="210">Current reading</text><text x="304" y="210" text-anchor="end">1100</text>
-          <text x="16" y="230">Units</text><text x="304" y="230" text-anchor="end">100</text>
-          <line x1="16" y1="242" x2="304" y2="242" stroke="#999"/>
-          <text x="16" y="262">Fixed charge</text><text x="304" y="262" text-anchor="end">100.00</text>
-          <text x="16" y="282">Unit charge (100 at 10.00)</text><text x="304" y="282" text-anchor="end">1,000.00</text>
-          <text x="16" y="302">Taxes</text><text x="304" y="302" text-anchor="end">110.00</text>
-          <line x1="16" y1="314" x2="304" y2="314" stroke="#999"/>
-          <text x="16" y="336" font-weight="bold">To pay by 15 Jan</text><text x="304" y="336" text-anchor="end" font-weight="bold">1,210.00</text>
-          <text x="16" y="372">QR code</text>
-          <rect x="258" y="346" width="46" height="46" fill="#000"/>
+        <!-- Everything in it is made up. Only the places are those of a real bill, because every bill has the same ones (ADR-024). -->
+        <svg viewBox="0 0 400 462" role="img" aria-labelledby="example-title" font-family="sans-serif" font-size="9.5">
+          <title id="example-title">Made-up example of a bill, with the same places as a real one: name and address, CNIC, account number, the numbers under customer information, user name, consumer number, meter number and both QR codes are covered with black boxes; month, readings, units and amounts stay visible.</title>
+          <rect width="400" height="462" fill="#fff"/>
+          <!-- Top left: month, name, address, CNIC, account number -->
+          <text x="10" y="18" font-size="14" font-weight="bold">Electricity bill</text>
+          <text x="10" y="32">Made-up example</text>
+          <rect x="184" y="6" width="40" height="40" fill="#000"/><text x="204" y="29.1" font-size="9" text-anchor="middle" fill="#fff">QR code</text>
+          <text x="10" y="57" font-size="9" font-weight="bold">Bill month: Jan-30</text>
+          <text x="224" y="57" font-size="9" font-weight="bold" text-anchor="end">Issue date: 05 Jan 2030</text>
+          <rect x="10" y="63" width="214" height="28" fill="#000"/><text x="117" y="80.8" font-size="11" text-anchor="middle" fill="#fff">Name and address</text>
+          <text x="10" y="103" font-size="9">CNIC no. / FED</text>
+          <rect x="80" y="95" width="144" height="10" fill="#000"/>
+          <text x="10" y="117" font-size="9">Account no.</text>
+          <rect x="80" y="109" width="144" height="10" fill="#000"/>
+          <!-- Top right: customer information -->
+          <rect x="230" y="6" width="162" height="60" rx="5" fill="none" stroke="#999"/>
+          <text x="236" y="18" font-weight="bold">Customer information</text>
+          <text x="236" y="30" font-size="8">Contract no.</text>
+          <text x="236" y="40" font-size="8">Security deposit</text>
+          <text x="236" y="50" font-size="8">Invoice no.</text>
+          <text x="236" y="60" font-size="8">Dispatch ID</text>
+          <rect x="298" y="23" width="32" height="40" fill="#000"/>
+          <text x="335" y="30" font-size="8">Sanc. load 1</text>
+          <text x="335" y="40" font-size="8">Conn. load 1</text>
+          <text x="335" y="50" font-size="8">Tariff A1-R</text>
+          <text x="335" y="60" font-size="8">Type Regular</text>
+          <text x="230" y="77" font-size="8">Company NTN no. and GST no.</text>
+          <text x="230" y="89" font-size="8">User name</text>
+          <rect x="296" y="82" width="96" height="9" fill="#000"/>
+          <text x="230" y="101" font-size="8">CNIC/NTN/STRN</text>
+          <rect x="296" y="94" width="96" height="9" fill="#000"/>
+          <text x="230" y="113" font-size="8">Consumer no.</text>
+          <rect x="282" y="106" width="32" height="9" fill="#000"/>
+          <text x="319" y="113" font-size="8">Meter no.</text>
+          <rect x="356" y="106" width="36" height="9" fill="#000"/>
+          <text x="230" y="125" font-size="8">Schd no.</text>
+          <g transform="translate(0 26)">
+          <!-- The four boxes in the middle -->
+          <rect x="10" y="104" width="91" height="38" rx="5" fill="none" stroke="#999"/>
+          <text x="55.5" y="118" text-anchor="middle">Amount due</text>
+          <text x="55.5" y="134" font-size="12" font-weight="bold" text-anchor="middle">Rs 1,210</text>
+          <rect x="107" y="104" width="91" height="38" rx="5" fill="none" stroke="#999"/>
+          <text x="152.5" y="118" text-anchor="middle">Current month</text>
+          <text x="152.5" y="134" font-size="12" font-weight="bold" text-anchor="middle">100 units</text>
+          <rect x="204" y="104" width="91" height="38" rx="5" fill="none" stroke="#999"/>
+          <text x="249.5" y="118" text-anchor="middle">Previous dues</text>
+          <text x="249.5" y="134" font-size="12" font-weight="bold" text-anchor="middle">Rs 0.00</text>
+          <rect x="301" y="104" width="91" height="38" rx="5" fill="none" stroke="#999"/>
+          <text x="346.5" y="118" text-anchor="middle">Due date</text>
+          <text x="346.5" y="134" font-size="12" font-weight="bold" text-anchor="middle">15 Jan 2030</text>
+          <!-- Left: meter, usage, payments, messages -->
+          <rect x="10" y="149" width="187" height="56" rx="5" fill="none" stroke="#999"/>
+          <text x="16" y="162" font-weight="bold">Electricity you have used</text>
+          <text x="80" y="177" text-anchor="end">Previous</text>
+          <text x="130" y="177" text-anchor="end">Current</text>
+          <text x="188" y="177" text-anchor="end">Units</text>
+          <text x="80" y="193" text-anchor="end">1000</text>
+          <text x="130" y="193" text-anchor="end">1100</text>
+          <text x="188" y="193" text-anchor="end">100</text>
+          <rect x="10" y="212" width="187" height="82" rx="5" fill="none" stroke="#999"/>
+          <text x="16" y="225" font-weight="bold">13 month usage history</text>
+          <path fill="#999" d="M18 288v-37.8h9v37.8z M31.5 288v-33.6h9v33.6z M45 288v-29.4h9v29.4z M58.5 288v-25.2h9v25.2z M72 288v-21h9v21z M85.5 288v-25.2h9v25.2z M99 288v-33.6h9v33.6z M112.5 288v-42h9v42z M126 288v-50.4h9v50.4z M139.5 288v-54.6h9v54.6z M153 288v-50.4h9v50.4z M166.5 288v-46.2h9v46.2z M180 288v-42h9v42z"/>
+          <rect x="10" y="301" width="187" height="54" rx="5" fill="none" stroke="#999"/>
+          <text x="16" y="314" font-weight="bold">Billing and payment history</text>
+          <text x="16" y="330">12/29</text>
+          <text x="110" y="330" text-anchor="end">1,150.00</text>
+          <text x="188" y="330" text-anchor="end">1,150.00</text>
+          <text x="16" y="345">11/29</text>
+          <text x="110" y="345" text-anchor="end">1,300.00</text>
+          <text x="188" y="345" text-anchor="end">1,300.00</text>
+          <rect x="10" y="362" width="187" height="66" rx="5" fill="none" stroke="#999"/>
+          <text x="16" y="375" font-weight="bold">Message board</text>
+          <path stroke="#bbb" stroke-width="3" d="M16 388h116M16 399h108M16 410h116M16 421h80"/>
+          <rect x="146" y="376" width="45" height="46" fill="#000"/><text x="168.5" y="402.1" font-size="9" text-anchor="middle" fill="#fff">QR code</text>
+          <!-- Right: the calculation -->
+          <rect x="203" y="149" width="189" height="279" rx="5" fill="none" stroke="#999"/>
+          <text x="209" y="162" font-weight="bold">Bill calculation</text>
+          <text x="300" y="177" text-anchor="end">Units</text>
+          <text x="338" y="177" text-anchor="end">Rate</text>
+          <text x="387" y="177" text-anchor="end">Amount</text>
+          <text x="209" y="194">Fixed charges</text><text x="300" y="194" text-anchor="end">1</text><text x="338" y="194" text-anchor="end">100.00</text><text x="387" y="194" text-anchor="end">100.00</text>
+          <text x="209" y="212">Variable charges</text><text x="300" y="212" text-anchor="end">100</text><text x="338" y="212" text-anchor="end">10.00</text><text x="387" y="212" text-anchor="end">1,000.00</text>
+          <rect x="206" y="218" width="183" height="16" fill="#e6e6e6"/>
+          <text x="209" y="230" font-weight="bold">Electricity charges</text><text x="387" y="230" font-weight="bold" text-anchor="end">1,100.00</text>
+          <text x="209" y="248">Electricity duty</text><text x="387" y="248" text-anchor="end">10.00</text>
+          <text x="209" y="266">Sales tax</text><text x="387" y="266" text-anchor="end">100.00</text>
+          <rect x="206" y="272" width="183" height="16" fill="#e6e6e6"/>
+          <text x="209" y="284" font-weight="bold">Taxes and duties</text><text x="387" y="284" font-weight="bold" text-anchor="end">110.00</text>
+          <rect x="206" y="290" width="183" height="16" fill="#e6e6e6"/>
+          <text x="209" y="302" font-weight="bold">Charges for the month</text><text x="387" y="302" font-weight="bold" text-anchor="end">1,210.00</text>
+          <text x="209" y="320">Previous dues</text><text x="387" y="320" text-anchor="end">0.00</text>
+          <rect x="206" y="326" width="183" height="16" fill="#e6e6e6"/>
+          <text x="209" y="338" font-weight="bold">Payable by due date</text><text x="387" y="338" font-weight="bold" text-anchor="end">1,210.00</text>
+          <text x="209" y="356">Late payment 5%</text><text x="387" y="356" text-anchor="end">55.00</text>
+          <text x="209" y="374">Late payment 10%</text><text x="387" y="374" text-anchor="end">110.00</text>
+          <text x="209" y="392">Payable with 5%</text><text x="387" y="392" text-anchor="end">1,265.00</text>
+          <text x="209" y="410">Payable with 10%</text><text x="387" y="410" text-anchor="end">1,320.00</text>
+          </g>
         </svg>
         <figcaption>Made-up example. The black boxes cover what is personal; the numbers stay visible.</figcaption>
       </figure>
     </details>
+    </div><!-- .two -->
   </section>
 
   <section id="step-2" hidden>
@@ -374,6 +555,8 @@
   <section id="step-4" hidden>
     <h2 tabindex="-1">Step 4 of 4: Your result</h2>
     <button type="button" id="back-to-3">Back</button>
+    <div class="outcome">
+    <div class="result">
     <section id="report" hidden></section>
     <!-- Shown under every report, never under a refusal (docs/LEGAL_TEXT.md, F4 and F6). -->
     <div class="notice" id="report-note" hidden>
@@ -382,7 +565,9 @@
       <p>It is information only, not financial or legal advice, and it can be wrong (for example if a number was misread).</p>
       <p>For an official answer, contact K-Electric (118) or NEPRA.</p>
     </div>
+    </div><!-- .result -->
 
+    <div class="next">
     <!-- Block 1 (F5): the message from our checks. Only when something is worth checking. -->
     <section id="ask-ke" hidden>
       <h3>Ask K-Electric about it</h3>
@@ -454,6 +639,7 @@ Phone: [your phone number]</textarea>
         <li>Phone: 118 or (021) 99000. WhatsApp: 0348-0000118</li>
         <li>Your Customer Care Centre: see the top of the back page of your bill</li>
       </ul>
+      <p>Don't wait: the back of the bill (line 5) names a limit of 14 days for corrections.</p>
       <p>If K-Electric does not solve it, the back of the bill names these offices:</p>
       <ul>
         <li>NEPRA Regional Office: Office 706, 7th floor, Balad Trade Centre, Bahadurabad, Karachi. App: NEPRA Asaan Approach</li>
@@ -466,6 +652,8 @@ Phone: [your phone number]</textarea>
       <button type="button" class="primary" id="fix-button">Fix a number</button>
       <button type="button" id="another-button">Check another bill</button>
     </div>
+    </div><!-- .next -->
+    </div><!-- .outcome -->
   </section>
 
   <details id="privacy">
@@ -483,6 +671,7 @@ Phone: [your phone number]</textarea>
   <footer>
     <a href="https://github.com/ameema28/ke-bill-checker#privacy-and-data-policy">README: privacy details and the AI services' data policies</a>
   </footer>
+  </main>
 
   <script>
     // --- pure helpers (tested with Node: tests/integration/test_page_f3.py) ---

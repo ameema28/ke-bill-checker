@@ -82,6 +82,7 @@ Block 2, "My problem is something else" (under every report, not under a refusal
 - Email: customer.care@ke.com.pk
 - Phone: 118 or (021) 99000. WhatsApp: 0348-0000118
 - Your Customer Care Centre: see the top of the back page of your bill
+- Don't wait: the back of the bill (line 5) names a limit of 14 days for corrections.
 - If K-Electric does not solve it, the back of the bill names these offices:
 - NEPRA Regional Office: Office 706, 7th floor, Balad Trade Centre, Bahadurabad, Karachi. App: NEPRA Asaan Approach
 - Wafaqi Mohtasib (federal ombudsman): www.mohtasib.gov.pk, 021-99202107
@@ -89,7 +90,7 @@ Block 2, "My problem is something else" (under every report, not under a refusal
 
 Where each line stands: the first before the tick box; the second is the tick box that is needed before "Write my message"; the third and fourth above the message (the third in block 2 too); the fifth only when the official rates give more than Rs 1 more than the bill; the sixth only with 5 points or more.
 
-Sources of the contact details: K-Electric's Contact Us page (https://ke.com.pk/?p=6503) for the email, 118, (021) 99000 and WhatsApp; the back page of a KE bill issued in Sep-26 for the Customer Care Centre, NEPRA and the Wafaqi Mohtasib. The page makes no promise about how these offices work.
+Sources of the contact details: K-Electric's Contact Us page (https://ke.com.pk/?p=6503) for the email, 118, (021) 99000 and WhatsApp; the back page of a KE bill issued in Sep-26 for the Customer Care Centre, NEPRA and the Wafaqi Mohtasib. The sentence about 14 days came with 0.9.0 (28 Dec 2026); its source is line 5 on the back page of the bill, read by Amy. The page makes no promise about how these offices work.
 
 The general message of block 2. Subject: "Question about my electricity bill for [bill month]". Text:
 
@@ -111,3 +112,8 @@ Phone: [your phone number]
 If the request for the message fails, the page says: "The message could not be written. Please check your connection and try again." If the server answers with an error, its own sentence is shown.
 The server's sentence when nothing is flagged (`app/services/complaint.py`): "Our checks flagged nothing on this bill, so there is nothing to ask about."
 The message itself asks and does not accuse. Never in it: "error by K-Electric", "overcharged", "undercharged", "refund", "proof", "guaranteed", "fraud", "illegal". Our tax estimate is never in it: it is not a number from the bill.
+
+## The new look (shown from 0.9.0)
+Text approved 28 Dec 2026 (ADR-024). Shown in step 1 under "A JPEG or PNG photo, ...", only on a device with a mouse. A test compares the line below with the page (`tests/integration/test_page_look.py`).
+
+- To take a photo, open this page on your phone. Or take the photo with your phone, send it to this laptop and choose it here.

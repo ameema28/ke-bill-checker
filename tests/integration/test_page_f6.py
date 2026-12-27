@@ -109,13 +109,13 @@ def test_the_promise_stands_above_the_buttons_and_is_never_folded(html):
     assert "<details" not in step[:step.index(PROMISE)]
 
 
-def test_the_example_is_closed_and_says_it_is_made_up(html):
+def test_the_example_is_open_and_says_it_is_made_up(html):
     example = html.split("<summary>See an example</summary>", 1)[1].split("</details>", 1)[0]
-    assert "<details>\n      <summary>See an example</summary>" in html  # no "open"
+    assert "<details open>\n      <summary>See an example</summary>" in html
     drawing = example.split("<svg", 1)[1].split("</svg>", 1)[0]
     assert ">Made-up example</text>" in drawing  # inside the picture too
     assert "Made-up example." in example.split("<figcaption>", 1)[1]
-    assert drawing.count('fill="#000"') == 5  # the covered details
+    assert drawing.count('fill="#000"') == 10  # the covered details
     assert "K-Electric" not in example and "http" not in drawing
 
 

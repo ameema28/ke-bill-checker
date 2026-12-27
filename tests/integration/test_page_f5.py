@@ -161,7 +161,7 @@ def test_the_page_shows_every_legal_line_of_block_1(html, script):  # noqa: F811
     for line in (COPIED, COPIED_REMINDER, COPIED_NOT):
         assert f'"{line}"' in script, line
     assert (COPIED_REMINDER, COPIED_NOT) == (REMINDER, COPY_YOURSELF)
-    assert len(LEGAL_LINES) == 18
+    assert len(LEGAL_LINES) == 19
 
 
 def test_block_1_has_its_parts_in_order(html):  # noqa: F811
@@ -535,7 +535,7 @@ def test_where_to_send_it_stands_exactly_once(html, page):  # noqa: F811
     block = html.split('<section id="where-to-send" hidden>', 1)[1].split("</section>", 1)[0]
     shown = re.findall(r"<(?:p|li)[^>]*>([^<]+)</(?:p|li)>", block)
     assert shown == CONTACT_LINES
-    assert len(shown) == 8
+    assert len(shown) == 9
     assert "<a" not in block and "href" not in block and "mailto:" not in page
 
 
