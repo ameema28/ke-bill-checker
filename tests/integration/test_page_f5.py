@@ -35,7 +35,8 @@ TICK_NEEDED = "Please tick this box first. Nothing has been sent."
 REMINDER = "Copied. Don't forget the words in [brackets]."
 COPY_YOURSELF = "Please copy the marked text yourself."
 BLOCK_1_BOXES = ["draft-subject", "draft-body"]
-MESSAGE_BOXES = BLOCK_1_BOXES
+BLOCK_2_BOXES = ["own-subject", "own-body"]
+MESSAGE_BOXES = BLOCK_1_BOXES + BLOCK_2_BOXES
 
 
 def legal_part() -> str:
@@ -46,6 +47,9 @@ def legal_part() -> str:
 LEGAL_LINES = [line[2:] for line in legal_part().splitlines() if line.startswith("- ")]
 (AGAIN, COMPARED, FILL_IN, ONLY_FLAGGED, MAY_GO_UP, MANY_POINTS_TEXT,
  COPIED, COPIED_REMINDER, COPIED_NOT, CANT_SEE) = LEGAL_LINES[:10]
+CONTACT_LINES = LEGAL_LINES[10:]
+OWN_SUBJECT = "Question about my electricity bill for [bill month]"
+OWN_BODY = legal_part().split("```\n", 1)[1].split("\n```", 1)[0]
 
 
 # --- real replies of the server, for the stand-in page ---
@@ -108,6 +112,10 @@ async function write(reply = DRAFT) {
 function type(id, text) { $(id).value = text; $(id).fire("input"); }
 async function copy(id) { $(id + "-copy").fire("click"); await settle(); return $(id + "-copied").textContent; }
 const shown = (...ids) => ids.map(id => !$(id).hidden);
+// A browser starts with the text of the page in these two boxes.
+for (const [id, text] of Object.entries(OWN_TEXT)) { $(id).defaultValue = $(id).value = text; }
+$("own-message").open = false;
+function open(id, isOpen = true) { $(id).open = isOpen; $(id).fire("toggle"); }
 """
 
 
@@ -117,7 +125,9 @@ def run_page(html, script, tmp_path_factory):  # noqa: F811 (fixtures)
     node = node_or_skip()
     hidden = re.findall(r'<[^>]*\bid="([^"]+)"[^>]*\shidden[\s>]', html)
     assert {"ask-ke", "draft", "may-go-up", "many-points"} <= set(hidden)
+    assert {"own-message", "where-to-send"} <= set(hidden)
     values = "\n".join([
+        f"const OWN_TEXT = {json.dumps({'own-subject': OWN_SUBJECT, 'own-body': OWN_BODY})};",
         f"const HIDDEN_IDS = {json.dumps(hidden)}, GOOD_BILL = null;",
         f"const BILLS = {json.dumps(BILLS)};",
         f"const REPLIES = {json.dumps({name: check_reply(bill) for name, bill in BILLS.items()})};",
@@ -151,6 +161,7 @@ def test_the_page_shows_every_legal_line_of_block_1(html, script):  # noqa: F811
     for line in (COPIED, COPIED_REMINDER, COPIED_NOT):
         assert f'"{line}"' in script, line
     assert (COPIED_REMINDER, COPIED_NOT) == (REMINDER, COPY_YOURSELF)
+    assert len(LEGAL_LINES) == 18
 
 
 def test_block_1_has_its_parts_in_order(html):  # noqa: F811
@@ -349,11 +360,11 @@ def test_a_message_box_has_no_name_and_is_in_no_form(html, box):  # noqa: F811
 
 
 def test_only_the_copy_button_reads_a_message_box(script):  # noqa: F811
-    names = "draftSubject|draftBody"
+    names = "draftSubject|draftBody|ownSubject|ownBody"
     uses = re.findall(rf"^.*\b(?:{names})\b.*$", script, flags=re.MULTILINE)
     # Found, emptied and filled; never on the right side of anything.
     allowed = re.compile(rf'^\s*(const ({names}) = document\.getElementById\("[a-z-]+"\);'
-                         rf'|({names})\.value = (""|reply\.(subject|body));)$')
+                         rf'|({names})\.value = (""|reply\.(subject|body)|\3\.defaultValue);)$')
     assert uses and all(allowed.match(line) for line in uses)
     # The one function that reads a box gives its text only to the clipboard.
     copy_box = function_body(script, "async function copyBox(")
@@ -431,6 +442,116 @@ def test_only_the_box_copied_last_says_copied(run_page):
     assert run_page("""await result("worth_checking"); await write();
         await copy("draft-subject"); await copy("draft-body");
         return [$("draft-subject-copied").textContent, $("draft-body-copied").textContent];""") == ["", REMINDER]
+
+
+# --- B9: block 2, the general message ---
+
+
+def test_block_2_is_closed_and_holds_the_text_of_legal_text(html):  # noqa: F811
+    block = html.split('<details id="own-message" hidden>', 1)[1].split("</details>", 1)[0]
+    parts = ["<summary>My problem is something else</summary>", f"<p>{CANT_SEE}</p>",
+             f"<p>{FILL_IN}</p>", 'id="own-subject"', ">Copy subject<", 'id="own-body"',
+             ">Copy message<"]
+    places = [block.index(part) for part in parts]
+    assert places == sorted(places)
+    assert f'value="{OWN_SUBJECT}"' in tag_of(html, "own-subject")
+    assert f'Subject: "{OWN_SUBJECT}"' in legal_part()
+    # A browser leaves out the line break right after <textarea>.
+    assert block.split('id="own-body"', 1)[1].split(">\n", 1)[1].split("</textarea>", 1)[0] == OWN_BODY
+    assert OWN_BODY.startswith("Dear K-Electric Customer Care,\n\n")
+    assert 'type="checkbox"' not in block
+
+
+@pytest.mark.parametrize("name, visible", [
+    ("ok", True), ("incomplete", True), ("worth_checking", True), ("refused", False)])
+def test_block_2_is_under_every_report_but_not_under_a_refusal(run_page, name, visible):
+    assert run_page(f"""await result("{name}"); return shown("own-message");""") == [visible]
+
+
+def test_block_2_does_not_stay_under_a_refusal(run_page):
+    # Open and with typed text, then a refused bill: block and contacts go away.
+    assert run_page("""await result("ok"); open("own-message"); type("own-body", "My words");
+        const before = shown("own-message", "where-to-send");
+        await result("refused");
+        return [before, shown("own-message", "where-to-send", "ask-ke")];""") == [
+        [True, True], [False, False, False]]
+
+
+def test_block_2_makes_no_request(run_page):
+    assert run_page("""await result("ok");
+        open("own-message"); type("own-subject", "TYPED-1"); type("own-body", "TYPED-2");
+        await copy("own-subject"); await copy("own-body"); open("own-message", false);
+        return [requests, clipboard];""") == [[], ["TYPED-1", "TYPED-2"]]
+
+
+def test_typing_in_block_2_never_changes_block_1(run_page):
+    draft = complaint_reply(ONE_POINT)
+    assert run_page("""await result("worth_checking"); await write();
+        type("own-subject", "Mine"); type("own-body", "My words");
+        return [$("draft-subject").value, $("draft-body").value];""") == [draft["subject"], draft["body"]]
+
+
+def test_the_own_text_stays_after_fix_a_number_and_a_new_check(run_page):
+    assert run_page("""await result("ok"); open("own-message");
+        type("own-subject", "Mine"); type("own-body", "My words");
+        $("fix-button").fire("click"); billForm.fire("input");
+        await result("worth_checking");
+        return [$("own-subject").value, $("own-body").value, ...shown("own-message")];""") == [
+        "Mine", "My words", True]
+
+
+def test_another_bill_resets_the_own_text(run_page):
+    assert run_page("""await result("ok"); open("own-message");
+        type("own-subject", "Mine"); type("own-body", "My words");
+        $("another-button").fire("click");
+        return [$("own-subject").value, $("own-body").value, $("own-message").open,
+                ...shown("own-message", "where-to-send")];""") == [
+        OWN_SUBJECT, OWN_BODY, False, False, False]
+
+
+def test_only_check_another_bill_resets_the_own_text(script):  # noqa: F811
+    # Reading a new photo keeps it (decided 27 Dec 2026).
+    assert script.count("resetOwnMessage(") == 2
+    assert "resetOwnMessage();" in function_body(script, "function forgetBill(")
+    assert script.count("forgetBill();") == 1
+
+
+@pytest.mark.parametrize("box", BLOCK_2_BOXES)
+def test_block_2_copies_with_the_same_words(run_page, box):
+    assert run_page(f"""await result("ok");
+        const first = await copy("{box}"); type("{box}", "Filled in");
+        const second = await copy("{box}");
+        navigator.clipboard.writeText = async () => {{ throw new Error("no"); }};
+        return [first, second, await copy("{box}"), selected, clipboard];""") == [
+        REMINDER, COPIED, COPY_YOURSELF, [box], [{"own-subject": OWN_SUBJECT, "own-body": OWN_BODY}[box],
+                                                "Filled in"]]
+
+
+# --- B10: where to send it ---
+
+
+def test_where_to_send_it_stands_exactly_once(html, page):  # noqa: F811
+    assert page.count("Where to send it") == 1 + page.count('// "Where to send it"')
+    block = html.split('<section id="where-to-send" hidden>', 1)[1].split("</section>", 1)[0]
+    shown = re.findall(r"<(?:p|li)[^>]*>([^<]+)</(?:p|li)>", block)
+    assert shown == CONTACT_LINES
+    assert len(shown) == 8
+    assert "<a" not in block and "href" not in block and "mailto:" not in page
+
+
+@pytest.mark.parametrize("steps, visible", [
+    ('await result("worth_checking");', False),
+    ('await result("worth_checking"); await write();', True),
+    ('await result("ok");', False),
+    ('await result("ok"); open("own-message");', True),
+    ('await result("ok"); open("own-message"); open("own-message", false);', False),
+    ('await result("worth_checking"); await write(); open("own-message"); open("own-message", false);', True),
+    ('await result("ok"); open("own-message"); await result("incomplete");', True),
+    ('await result("ok"); open("own-message"); billForm.fire("input");', False),
+], ids=["no message yet", "message shown", "block 2 closed", "block 2 open", "closed again",
+        "message shown, block 2 closed", "still open after a new check", "report gone"])
+def test_the_contacts_show_with_a_message_to_send(run_page, steps, visible):
+    assert run_page(steps + 'return shown("where-to-send");') == [visible]
 
 
 # --- B11: look ---

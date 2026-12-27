@@ -143,8 +143,9 @@
     #report a { overflow-wrap: anywhere; }
 
     /* Step 4: the message to K-Electric (F5). */
-    #ask-ke { border: 1px solid var(--line); border-radius: 6px; padding: 0 0.75rem 0.75rem; margin: 0 0 1rem; }
-    #ask-ke h3 { font-size: 1.05rem; margin: 0.6rem 0; }
+    #ask-ke, #where-to-send { border: 1px solid var(--line); border-radius: 6px; padding: 0 0.75rem 0.75rem; margin: 0 0 1rem; }
+    #where-to-send ul { margin: 0.25rem 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
+    #ask-ke h3, #where-to-send h3 { font-size: 1.05rem; margin: 0.6rem 0; }
     #draft-heading:focus { outline: 3px solid var(--accent); outline-offset: 4px; }
     [data-role="message-box"] { margin: 0.75rem 0; }
     [data-role="message-box"] label { display: block; font-weight: bold; }
@@ -410,6 +411,55 @@
           <p class="message" id="draft-body-copied" aria-live="polite"></p>
         </div>
       </div>
+    </section>
+
+    <!-- Block 2 (F5): a general message. Fixed text, no request, no number filled in.
+         Under every report, never under a refusal. -->
+    <details id="own-message" hidden>
+      <summary>My problem is something else</summary>
+      <p>Our checks can't see everything, for example a payment that is missing or a reading that is not what your meter shows. You can write your own message here. Our checks did not confirm anything in it.</p>
+      <p>Fill in the words in [brackets]. What you type here stays in your browser and is not sent to us.</p>
+      <div data-role="message-box">
+        <label for="own-subject">Subject</label>
+        <input type="text" id="own-subject" autocomplete="off" spellcheck="false" writingsuggestions="false" value="Question about my electricity bill for [bill month]">
+        <button type="button" id="own-subject-copy">Copy subject</button>
+        <p class="message" id="own-subject-copied" aria-live="polite"></p>
+      </div>
+      <div data-role="message-box">
+        <label for="own-body">Message</label>
+        <textarea id="own-body" rows="18" autocomplete="off" spellcheck="false" writingsuggestions="false">
+Dear K-Electric Customer Care,
+
+I am writing about my electricity bill for [bill month]. I have a question about this:
+
+[describe your problem in one or two sentences]
+
+Could you please check this and let me know the result? If something needs to be corrected, please send me a corrected bill.
+
+Thank you,
+[your name]
+Account number: [your account number]
+Phone: [your phone number]</textarea>
+        <button type="button" class="primary" id="own-body-copy">Copy message</button>
+        <p class="message" id="own-body-copied" aria-live="polite"></p>
+      </div>
+    </details>
+
+    <!-- Once for both blocks. Sources and date: docs/LEGAL_TEXT.md and docs/BILL_LAYOUT.md. -->
+    <section id="where-to-send" hidden>
+      <h3>Where to send it</h3>
+      <p>First contact K-Electric:</p>
+      <ul>
+        <li>Email: customer.care@ke.com.pk</li>
+        <li>Phone: 118 or (021) 99000. WhatsApp: 0348-0000118</li>
+        <li>Your Customer Care Centre: see the top of the back page of your bill</li>
+      </ul>
+      <p>If K-Electric does not solve it, the back of the bill names these offices:</p>
+      <ul>
+        <li>NEPRA Regional Office: Office 706, 7th floor, Balad Trade Centre, Bahadurabad, Karachi. App: NEPRA Asaan Approach</li>
+        <li>Wafaqi Mohtasib (federal ombudsman): www.mohtasib.gov.pk, 021-99202107</li>
+      </ul>
+      <p class="quiet">Contact details checked on 27 Dec 2026.</p>
     </section>
 
     <div class="buttons">
@@ -1079,6 +1129,12 @@
       return sentNumber === numberNow && step === 4;
     }
 
+    // "Where to send it" stands once below both blocks: visible as soon as
+    // there is a message to send, from our checks or the person's own.
+    function contactsWanted(draftShown, ownShown, ownOpen) {
+      return draftShown || (ownShown && ownOpen);
+    }
+
     // Beginnings of the words the person has to fill in.
     const TO_FILL_IN = ["[your", "[bill month]", "[describe"];
 
@@ -1130,6 +1186,10 @@
     const draftBody = document.getElementById("draft-body");
     const mayGoUp = document.getElementById("may-go-up");
     const manyPoints = document.getElementById("many-points");
+    const ownMessage = document.getElementById("own-message");
+    const ownSubject = document.getElementById("own-subject");
+    const ownBody = document.getElementById("own-body");
+    const whereToSend = document.getElementById("where-to-send");
     const usageDetails = document.getElementById("usage-details");
     const otherNumbers = document.getElementById("other-numbers");
     const hintsBox = document.getElementById("hints");
@@ -2153,6 +2213,8 @@
         }
         reportNote.hidden = false;
         askKe.hidden = reply.overall !== "worth_checking";
+        ownMessage.hidden = false;
+        updateContacts();
       }
       report.hidden = false;
       showStep(4);
@@ -2161,7 +2223,8 @@
     // --- step 4: the message to K-Electric (F5) ---
 
     // Back to the start: no tick, no text, hidden. Called whenever the report
-    // goes away, so a message can never stand next to another result.
+    // goes away, so a message can never stand next to another result. Block 2
+    // is only hidden here: its text was typed by the person and stays.
     function resetDraft() {
       draftNumber += 1;  // a reply still on its way is dropped
       shownBill = null;
@@ -2173,8 +2236,24 @@
       draftBox.hidden = true;
       draftSubject.value = "";
       draftBody.value = "";
+      ownMessage.hidden = true;
       clearCopyLines();
+      updateContacts();
     }
+
+    // Another bill: block 2 starts again with the text of the page.
+    function resetOwnMessage() {
+      ownMessage.open = false;
+      ownSubject.value = ownSubject.defaultValue;
+      ownBody.value = ownBody.defaultValue;
+    }
+
+    function updateContacts() {
+      whereToSend.hidden = !contactsWanted(!draftBox.hidden, !ownMessage.hidden, ownMessage.open);
+    }
+
+    // Fires when block 2 is opened or closed.
+    ownMessage.addEventListener("toggle", updateContacts);
 
     writeButton.addEventListener("click", async function () {
       if (writeButton.disabled || shownBill === null) {
@@ -2223,6 +2302,7 @@
       // what the person typed into the first one.
       askStart.hidden = true;
       draftBox.hidden = false;
+      updateContacts();
       draftHeading.focus();
     }
 
@@ -2249,7 +2329,7 @@
       line.textContent = copyWords(copied, text);
     }
 
-    const MESSAGE_BOXES = ["draft-subject", "draft-body"];
+    const MESSAGE_BOXES = ["draft-subject", "draft-body", "own-subject", "own-body"];
 
     function clearCopyLines() {
       copyNumber += 1;
@@ -2324,6 +2404,7 @@
       unclearBox.hidden = true;
       showPhoto(null);
       buildForm({});
+      resetOwnMessage();
     }
 
     function sortedChecks(checks) {
