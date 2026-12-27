@@ -108,5 +108,6 @@ Account number: [your account number]
 Phone: [your phone number]
 ```
 
+If the request for the message fails, the page says: "The message could not be written. Please check your connection and try again." If the server answers with an error, its own sentence is shown.
 The server's sentence when nothing is flagged (`app/services/complaint.py`): "Our checks flagged nothing on this bill, so there is nothing to ask about."
 The message itself asks and does not accuse. Never in it: "error by K-Electric", "overcharged", "undercharged", "refund", "proof", "guaranteed", "fraud", "illegal". Our tax estimate is never in it: it is not a number from the bill.

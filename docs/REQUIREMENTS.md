@@ -156,7 +156,7 @@ Page: `app/templates/index.html` only. The API, the prompt, the checks and the t
 
 What F6 changes in earlier criteria: F1 AC2 and AC14 (no plain upload form), F2 AC13 (the button is in step 2, the privacy text in a closed block), F3 AC12 and AC14 (key numbers first, the rest folded; the result is a step of its own), F4 AC16 (table in the closed block, "Official").
 
-## F5 The message to K-Electric (complaint draft) — FINAL (27 Dec 2026; decisions in ADR-023)
+## F5 The message to K-Electric (complaint draft) — FINAL (27 Dec 2026; decisions in ADR-023) — built 27 Dec 2026 (version 0.8.0), not merged yet; live checks 33–39 not yet run (docs/DEPLOY.md section 5)
 Server: `app/services/complaint.py` (pure functions), `app/api/bills.py`. Page: `app/templates/index.html`, step 4. The checks, the tariff, the prompt and the schema do not change (frozen since tag `eval-v1`). Tests: `tests/unit/test_complaint.py`, `tests/integration/test_api_complaint.py`, `tests/integration/test_page_f5.py`. **A** = part A (server), **B** = part B (page).
 **US-5.1** As a customer with a flagged bill, I want a ready message that lists only the flagged points, so I can ask K-Electric without writing it myself.
 **US-5.2** As a customer, I want to add my own name and account number without giving them to this app.

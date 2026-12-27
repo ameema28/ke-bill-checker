@@ -28,7 +28,7 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   (user-confirmed). Big jump -> "please verify meter reading", never "proof of error".
 - Message to K-Electric (F5, ADR-023): a FIXED TEMPLATE filled by plain Python, no AI call,
   ONLY from flagged checks and their figures. No flags -> no message. Personal details are
-  placeholders that the user fills in in the browser; they never reach our server. Plus one
+  placeholders. The user types them in the browser and they never reach our server. Plus one
   general message for problems the checks can't see.
 - Tariff: versioned file in tariffs/, chosen by bill month, each version with source +
   "rules as of" date (tariffs/SOURCES.md). Never auto-scrape SRO PDFs into live rates.
@@ -86,8 +86,11 @@ fake AI. Live checks 28-32 passed on 26 Dec 2026 (docs/DEPLOY.md), 28 on one And
 sends photos as a new JPEG, which is not part of the dev and held-out results.
 2 real bills read by hand so far (docs/EVALUATION.md section 4): bill 1 on the old page, bill 2 on the new page, where
 2 empty LPS boxes were filled in by hand.
-F5 (the message to K-Electric, ADR-023, version 0.8.0) is being built on feat/f5-complaint since 27 Dec 2026.
-Next, in this order (changed 26 Dec 2026): F5 (complaint draft), a new look (style only), the final test with more real
+F5 (the message to K-Electric, ADR-023, version 0.8.0) is built on feat/f5-complaint (27 Dec 2026), NOT merged and not
+live: POST /api/v1/bills/complaint, app/services/complaint.py (fixed template, no AI), two message blocks and "Where to
+send it" in step 4. No frozen file changed. Tests: test_complaint.py (with the grounding test), test_api_complaint.py,
+test_page_f5.py; a script drove headless Chrome at 375 and 1280 px. Live checks 33-39 in docs/DEPLOY.md are not yet run.
+Next, in this order (changed 26 Dec 2026): review and merge F5, a new look (style only), the final test with more real
 bills, then README, screenshots, Playwright tests and demo.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.

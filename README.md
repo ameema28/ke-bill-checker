@@ -15,7 +15,7 @@ Most people cannot tell whether the arithmetic adds up or whether the official r
 ## Planned flow
 
 Photo or PDF of a bill → you cover your personal details → AI reads the numbers → you correct them → plain Python checks them → plain-language report
-("OK / Worth checking / Can't check") → optional complaint draft for flagged items only.
+("OK / Worth checking / Can't check") → a ready message to K-Electric about the flagged items only, which you send yourself.
 
 | Feature | What it adds | Status |
 |---|---|---|
@@ -24,7 +24,7 @@ Photo or PDF of a bill → you cover your personal details → AI reads the numb
 | F3 | Correction form, arithmetic checks, polite refusals | live (25 Dec 2026, version 0.5.0) |
 | F4 | Official rate checks, expected vs charged, report | live (26 Dec 2026, version 0.6.0) |
 | F6 | The page in 4 steps, personal details covered in the browser | live (26 Dec 2026, version 0.7.0) |
-| F5 | Complaint draft | planned, next |
+| F5 | A ready message to K-Electric about the flagged items, and a general one | built (27 Dec 2026, version 0.8.0), not live yet |
 
 ## What works today
 
@@ -48,6 +48,11 @@ The page has 4 steps, one on the screen at a time. **Back** never loses the numb
    check everything."), then what you were charged, what the official rates give and the difference, then the
    checks that are "Worth checking". Anything that could not be checked is named, never hidden. "See all 9 checks"
    opens the details.
+
+   **Ask K-Electric about it** (since 0.8.0): if something is "Worth checking", the app writes a polite message that
+   lists only those points, with the numbers you confirmed. You add your name and account number in your browser, copy
+   the message and send it yourself. **My problem is something else** holds a general message to fill in, for problems
+   the checks can't see. **Where to send it** lists the contact details.
 
 More about how it works:
 
@@ -85,6 +90,11 @@ More about how it works:
   source_url, rules_as_of, category); `comparison` holds fixed, variable and total, each with charged,
   expected and difference (charged − expected), plus `tax_estimate`. Both are null when the rates could
   not be compared; `comparison` is also null when a number or a row it needs is missing.
+- **The message is a fixed template, not AI text.** `POST /api/v1/bills/complaint` takes the same body as `/check`,
+  runs the checks again and writes one sentence for each flagged point. It replies
+  `{"status": "draft", "subject", "body", "points", "may_go_up"}`, `{"status": "nothing_flagged", "message"}` or the
+  same refusal as `/check`. A caller cannot send a finding: an extra field gets 422. `may_go_up` is true when the
+  official rates give more than the bill, so a correction could cost more; the page says so.
 - Every request to the AI is logged (time, service, model, outcome, time taken, tokens, cost) and counted
   against a daily cost cap and a per-minute limit (see below).
 - `POST /api/v1/bills/upload` (from F1) still checks size and type only, with no AI call.
@@ -97,9 +107,9 @@ The file type is decided by the file's first bytes, not by its name. Errors alwa
 |---|---|
 | 400 | the file is empty |
 | 411 | the request does not state its size |
-| 413 | the file is larger than 4 MB; or a check request is larger than 64 KB |
+| 413 | the file is larger than 4 MB; or a check or complaint request is larger than 64 KB |
 | 415 | not a JPEG, PNG or PDF |
-| 422 | no file was sent; or a PDF with more than 3 pages, or one that cannot be opened (no AI call is made); or a check request with a wrong, unknown or unusable value (NaN, infinite, beyond ±1,000,000,000). The message names the field ("Charges, row 2: rate") but never repeats what was sent |
+| 422 | no file was sent; or a PDF with more than 3 pages, or one that cannot be opened (no AI call is made); or a check or complaint request with a wrong, unknown or unusable value (NaN, infinite, beyond ±1,000,000,000). The message names the field ("Charges, row 2: rate") but never repeats what was sent |
 | 429 | today's cost cap is reached, or too many reads in the last minute (with a `Retry-After` header) |
 | 503 | no AI service could read the bill, or the usage log (database) cannot be reached, so the cap cannot be checked and no AI call is made |
 | 500 | a bug on our side (no internal details are shown) |
@@ -129,6 +139,12 @@ With the numbers the page also says:
 
 - Your corrections are sent to our server for the checks and are not saved.
 - We compare the per-unit rate and the fixed charge with the official tariff. Other charges and taxes are only checked as sums.
+
+Since 0.8.0, with the message to K-Electric:
+
+- To write the message, the numbers you confirmed are sent to our server again. They are not saved.
+- Fill in the words in [brackets]. What you type here stays in your browser and is not sent to us.
+- This draft lists only the items our checks flagged. Review it before sending. The app never sends anything for you.
 
 **The AI services' data policies** (what they do with the file we send):
 
@@ -228,18 +244,18 @@ python -m pytest -v
 The tests make no network calls and no real AI call: the AI services are replaced by scripted fakes. The
 tests in `tests/postgres` need a local throwaway Postgres (`TEST_DATABASE_URL`). Without one they skip;
 in CI they run against a `postgres:18` service, the same major version as Neon. The page's own
-helper functions are run with Node (`tests/integration/test_page_f3.py`, `f4` and `f6`); without Node they skip on a PC,
+helper functions are run with Node (`tests/integration/test_page_f3.py`, `f4`, `f5` and `f6`); without Node they skip on a PC,
 and in CI (`NODE_TESTS_REQUIRED=1`) a missing Node is a failure.
 
 ## Project structure
 
 ```
 app/            the application
-  api/          routes: pages, health, upload, extract, check
+  api/          routes: pages, health, upload, extract, check, complaint
   core/         settings, errors, request size limits, route paths, request log line, database connection
   models/       request and reply shapes (api.py) and database tables (db.py: request_log)
   services/     upload rules, extraction chain, AI adapters, prices, request log and limits, checks,
-                tariff file (tariff.py) and rate checks (rates.py)
+                tariff file (tariff.py), rate checks (rates.py), message to K-Electric (complaint.py)
   templates/    the HTML page (4 steps: add, cover, compare, result)
   schemas.py    the bill fields the AI extracts (no personal fields)
 migrations/     database changes (Alembic), run by hand, never by the app
@@ -311,6 +327,10 @@ python tools/make_bill_images.py --split all --out eval/images
 - The page needs JavaScript. Without it nothing can be sent, on purpose.
 - The page was tested on one Android phone and in Chrome on a PC, not on an iPhone.
 - On a touch-only device there is no way to draw a box with a screen reader.
+- The message to K-Electric repeats the numbers you confirmed. If one of them is wrong, the message is wrong too, so
+  the page asks you to compare first and warns you at 5 points or more: one misread number can set off several points.
+- The message is in English only. It does not know K-Electric's own rules for complaints, such as forms or time limits.
+- The contact details are fixed text, checked on 27 Dec 2026. They can go out of date.
 - The cost cap and the per-minute limit are shared by everyone. A Vercel firewall rule (at most 10 reads per
   connection in 10 minutes, `docs/DEPLOY.md` section 5) slows one person down, but someone who keeps reading
   bills for hours can still use up the day. Its 429 is Vercel's, not our JSON; the page explains it.
