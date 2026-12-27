@@ -173,6 +173,63 @@ def test_the_focus_can_be_seen_everywhere(style):
     assert [name for name, body in rules(style) if "outline: none" in body] == ["h2:focus"]
 
 
+# --- L8: the two sentences ---
+
+
+def legal_lines(heading: str) -> list[str]:
+    text = (REPO_ROOT / "docs" / "LEGAL_TEXT.md").read_text(encoding="utf-8")
+    part = text.split(heading, 1)[1].split("\n## ", 1)[0]
+    return [line[2:] for line in part.splitlines() if line.startswith("- ")]
+
+
+def test_the_laptop_hint_is_the_legal_line_and_only_shown_with_a_mouse(html, style):  # noqa: F811
+    [hint] = legal_lines("## The new look (shown from 0.9.0)")
+    assert hint.startswith("To take a photo, open this page on your phone.")
+    assert f'<p class="quiet" id="laptop-hint">{hint}</p>' in section(html, 1)
+    # One rule, and it hides: "not all and" is also understood by older browsers.
+    assert style.count("#laptop-hint") == 1
+    assert ("@media not all and (hover: hover) and (pointer: fine) { #laptop-hint { display: none; } }"
+            in " ".join(style.split()))
+
+
+def test_the_14_days_stand_after_the_three_lines_about_k_electric(html):  # noqa: F811
+    [limit] = [line for line in legal_lines("## The message to K-Electric (F5") if "14 days" in line]
+    assert limit == "Don't wait: the back of the bill (line 5) names a limit of 14 days for corrections."
+    block = html.split('<section id="where-to-send" hidden>', 1)[1].split("</section>", 1)[0]
+    before, after = block.split(f"<p>{limit}</p>")
+    assert before.count("<li>") == 3 and "NEPRA" not in before and "NEPRA" in after
+
+
+# --- L9: the example drawing ---
+
+
+def test_the_sums_in_the_example_are_right(html):  # noqa: F811
+    drawing = html.split("<summary>See an example</summary>", 1)[1].split("<svg", 1)[1].split("</svg>", 1)[0]
+
+    def amount(label: str) -> float:
+        """The last number in the row: amount("Sales tax") -> 100.0"""
+        [row] = [line for line in drawing.splitlines() if f">{label}</text>" in line and 'x="209"' in line]
+        return float(re.findall(r">([\d,.]+)</text>", row)[-1].replace(",", ""))
+
+    fixed, variable = amount("Fixed charges"), amount("Variable charges")
+    assert (fixed, variable) == (1 * 100.00, 100 * 10.00)
+    electricity, taxes = amount("Electricity charges"), amount("Taxes and duties")
+    assert electricity == fixed + variable == 1100
+    assert taxes == amount("Electricity duty") + amount("Sales tax") == 110
+    month, payable = amount("Charges for the month"), amount("Payable by due date")
+    assert month == electricity + taxes and payable == month + amount("Previous dues") == 1210
+    assert (amount("Late payment 5%"), amount("Late payment 10%")) == (55, 110)  # of 1,100.00
+    assert (amount("Payable with 5%"), amount("Payable with 10%")) == (payable + 55, payable + 110)
+    # The boxes in the middle say the same as the calculation.
+    assert ">Rs 1,210</text>" in drawing and ">100 units</text>" in drawing
+
+
+def test_the_example_is_at_most_36rem_wide_and_fits_on_a_laptop_screen(style):
+    everywhere, wide = style.split(WIDE, 1)
+    assert "max-width: 36rem;" in only_rule(everywhere, "figure svg")
+    assert only_rule(wide, "figure svg") == "max-width: min(36rem, 62vh);"
+
+
 # --- L7: clean CSS ---
 
 

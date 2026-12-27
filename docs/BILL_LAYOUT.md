@@ -66,6 +66,7 @@ Optional (not used by checks in MVP): Billing & Payment History, Message Board t
 | Customer Care Centre | printed at the top of the back page; the app only says where to look | back page |
 | NEPRA Regional Office | Office 706, 7th floor, Balad Trade Centre, Bahadurabad, Karachi; app NEPRA Asaan Approach | back page |
 | Wafaqi Mohtasib (federal ombudsman) | www.mohtasib.gov.pk, 021-99202107 | back page |
+| Limit for corrections | 14 days; the app only repeats that the bill names it | back page, line 5, read by Amy |
 
 Sources: K-Electric's Contact Us page, https://ke.com.pk/?p=6503 (opened 27 Dec 2026), and the back page of a KE bill issued in Sep-26. Exact page text: docs/LEGAL_TEXT.md.
 

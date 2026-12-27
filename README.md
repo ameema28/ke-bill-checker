@@ -329,7 +329,8 @@ python tools/make_bill_images.py --split all --out eval/images
 - On a touch-only device there is no way to draw a box with a screen reader.
 - The message to K-Electric repeats the numbers you confirmed. If one of them is wrong, the message is wrong too, so
   the page asks you to compare first and warns you at 5 points or more: one misread number can set off several points.
-- The message is in English only. It does not know K-Electric's own rules for complaints, such as forms or time limits.
+- The message is in English only. It does not know K-Electric's own rules for complaints, such as forms.
+  The page repeats one time limit from the back of the bill (line 5): 14 days for corrections. It does not count the days.
 - The contact details are fixed text, checked on 27 Dec 2026. They can go out of date.
 - The cost cap and the per-minute limit are shared by everyone. A Vercel firewall rule (at most 10 reads per
   connection in 10 minutes, `docs/DEPLOY.md` section 5) slows one person down, but someone who keeps reading

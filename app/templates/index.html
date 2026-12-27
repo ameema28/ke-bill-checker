@@ -107,6 +107,8 @@
     .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
     /* A device with a mouse has no phone camera to open. */
     @media (hover: hover) and (pointer: fine) { #camera-button { display: none; } }
+    /* And the other way round: the hint for a laptop is not for a phone. "not all and" is also understood by older browsers. */
+    @media not all and (hover: hover) and (pointer: fine) { #laptop-hint { display: none; } }
 
     /* Step 2: covering */
     fieldset.plain { border: 0; margin: 0 0 1.25rem; padding: 0; min-width: 0; }
@@ -276,6 +278,7 @@
       <button type="button" class="large primary" id="camera-button">Take a photo</button>
       <button type="button" class="large primary" id="file-button">Choose a file</button>
       <p class="quiet">A JPEG or PNG photo, or a PDF up to {{ max_upload_mb }} MB. You cover your details in the next step.</p>
+      <p class="quiet" id="laptop-hint">To take a photo, open this page on your phone. Or take the photo with your phone, send it to this laptop and choose it here.</p>
     </div>
     <!-- No name and no form: a browser can never post these files by itself. -->
     <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
@@ -289,37 +292,108 @@
     </ul>
     </div><!-- .card -->
 
-    <details>
+    <details open>
       <summary>See an example</summary>
       <figure>
-        <!-- Everything here is made up: layout, names and numbers. -->
-        <svg viewBox="0 0 320 400" role="img" aria-labelledby="example-title" font-family="sans-serif" font-size="11">
-          <title id="example-title">Made-up example of a bill: name, address, CNIC, account and meter number are covered with black boxes; month, readings, units and amounts stay visible.</title>
-          <rect width="320" height="400" fill="#fff"/>
-          <text x="16" y="26" font-size="15" font-weight="bold">Electricity bill</text>
-          <text x="304" y="26" text-anchor="end">Made-up example</text>
-          <line x1="16" y1="36" x2="304" y2="36" stroke="#999"/>
-          <text x="16" y="56">Name and address</text>
-          <rect x="130" y="44" width="174" height="32" fill="#000"/>
-          <text x="16" y="94">CNIC number</text>
-          <rect x="130" y="83" width="174" height="15" fill="#000"/>
-          <text x="16" y="114">Account number</text>
-          <rect x="130" y="103" width="174" height="15" fill="#000"/>
-          <text x="16" y="134">Meter number</text>
-          <rect x="130" y="123" width="174" height="15" fill="#000"/>
-          <line x1="16" y1="150" x2="304" y2="150" stroke="#999"/>
-          <text x="16" y="170">Bill month</text><text x="304" y="170" text-anchor="end">Jan-30</text>
-          <text x="16" y="190">Previous reading</text><text x="304" y="190" text-anchor="end">1000</text>
-          <text x="16" y="210">Current reading</text><text x="304" y="210" text-anchor="end">1100</text>
-          <text x="16" y="230">Units</text><text x="304" y="230" text-anchor="end">100</text>
-          <line x1="16" y1="242" x2="304" y2="242" stroke="#999"/>
-          <text x="16" y="262">Fixed charge</text><text x="304" y="262" text-anchor="end">100.00</text>
-          <text x="16" y="282">Unit charge (100 at 10.00)</text><text x="304" y="282" text-anchor="end">1,000.00</text>
-          <text x="16" y="302">Taxes</text><text x="304" y="302" text-anchor="end">110.00</text>
-          <line x1="16" y1="314" x2="304" y2="314" stroke="#999"/>
-          <text x="16" y="336" font-weight="bold">To pay by 15 Jan</text><text x="304" y="336" text-anchor="end" font-weight="bold">1,210.00</text>
-          <text x="16" y="372">QR code</text>
-          <rect x="258" y="346" width="46" height="46" fill="#000"/>
+        <!-- Everything in it is made up. Only the places are those of a real bill, because every bill has the same ones (ADR-024). -->
+        <svg viewBox="0 0 400 462" role="img" aria-labelledby="example-title" font-family="sans-serif" font-size="9.5">
+          <title id="example-title">Made-up example of a bill, with the same places as a real one: name and address, CNIC, account number, the numbers under customer information, user name, consumer number, meter number and both QR codes are covered with black boxes; month, readings, units and amounts stay visible.</title>
+          <rect width="400" height="462" fill="#fff"/>
+          <!-- Top left: month, name, address, CNIC, account number -->
+          <text x="10" y="18" font-size="14" font-weight="bold">Electricity bill</text>
+          <text x="10" y="32">Made-up example</text>
+          <rect x="184" y="6" width="40" height="40" fill="#000"/><text x="204" y="29.1" font-size="9" text-anchor="middle" fill="#fff">QR code</text>
+          <text x="10" y="57" font-size="9" font-weight="bold">Bill month: Jan-30</text>
+          <text x="224" y="57" font-size="9" font-weight="bold" text-anchor="end">Issue date: 05 Jan 2030</text>
+          <rect x="10" y="63" width="214" height="28" fill="#000"/><text x="117" y="80.8" font-size="11" text-anchor="middle" fill="#fff">Name and address</text>
+          <text x="10" y="103" font-size="9">CNIC no. / FED</text>
+          <rect x="80" y="95" width="144" height="10" fill="#000"/>
+          <text x="10" y="117" font-size="9">Account no.</text>
+          <rect x="80" y="109" width="144" height="10" fill="#000"/>
+          <!-- Top right: customer information -->
+          <rect x="230" y="6" width="162" height="60" rx="5" fill="none" stroke="#999"/>
+          <text x="236" y="18" font-weight="bold">Customer information</text>
+          <text x="236" y="30" font-size="8">Contract no.</text>
+          <text x="236" y="40" font-size="8">Security deposit</text>
+          <text x="236" y="50" font-size="8">Invoice no.</text>
+          <text x="236" y="60" font-size="8">Dispatch ID</text>
+          <rect x="298" y="23" width="32" height="40" fill="#000"/>
+          <text x="335" y="30" font-size="8">Sanc. load 1</text>
+          <text x="335" y="40" font-size="8">Conn. load 1</text>
+          <text x="335" y="50" font-size="8">Tariff A1-R</text>
+          <text x="335" y="60" font-size="8">Type Regular</text>
+          <text x="230" y="77" font-size="8">Company NTN no. and GST no.</text>
+          <text x="230" y="89" font-size="8">User name</text>
+          <rect x="296" y="82" width="96" height="9" fill="#000"/>
+          <text x="230" y="101" font-size="8">CNIC/NTN/STRN</text>
+          <rect x="296" y="94" width="96" height="9" fill="#000"/>
+          <text x="230" y="113" font-size="8">Consumer no.</text>
+          <rect x="282" y="106" width="32" height="9" fill="#000"/>
+          <text x="319" y="113" font-size="8">Meter no.</text>
+          <rect x="356" y="106" width="36" height="9" fill="#000"/>
+          <text x="230" y="125" font-size="8">Schd no.</text>
+          <g transform="translate(0 26)">
+          <!-- The four boxes in the middle -->
+          <rect x="10" y="104" width="91" height="38" rx="5" fill="none" stroke="#999"/>
+          <text x="55.5" y="118" text-anchor="middle">Amount due</text>
+          <text x="55.5" y="134" font-size="12" font-weight="bold" text-anchor="middle">Rs 1,210</text>
+          <rect x="107" y="104" width="91" height="38" rx="5" fill="none" stroke="#999"/>
+          <text x="152.5" y="118" text-anchor="middle">Current month</text>
+          <text x="152.5" y="134" font-size="12" font-weight="bold" text-anchor="middle">100 units</text>
+          <rect x="204" y="104" width="91" height="38" rx="5" fill="none" stroke="#999"/>
+          <text x="249.5" y="118" text-anchor="middle">Previous dues</text>
+          <text x="249.5" y="134" font-size="12" font-weight="bold" text-anchor="middle">Rs 0.00</text>
+          <rect x="301" y="104" width="91" height="38" rx="5" fill="none" stroke="#999"/>
+          <text x="346.5" y="118" text-anchor="middle">Due date</text>
+          <text x="346.5" y="134" font-size="12" font-weight="bold" text-anchor="middle">15 Jan 2030</text>
+          <!-- Left: meter, usage, payments, messages -->
+          <rect x="10" y="149" width="187" height="56" rx="5" fill="none" stroke="#999"/>
+          <text x="16" y="162" font-weight="bold">Electricity you have used</text>
+          <text x="80" y="177" text-anchor="end">Previous</text>
+          <text x="130" y="177" text-anchor="end">Current</text>
+          <text x="188" y="177" text-anchor="end">Units</text>
+          <text x="80" y="193" text-anchor="end">1000</text>
+          <text x="130" y="193" text-anchor="end">1100</text>
+          <text x="188" y="193" text-anchor="end">100</text>
+          <rect x="10" y="212" width="187" height="82" rx="5" fill="none" stroke="#999"/>
+          <text x="16" y="225" font-weight="bold">13 month usage history</text>
+          <path fill="#999" d="M18 288v-37.8h9v37.8z M31.5 288v-33.6h9v33.6z M45 288v-29.4h9v29.4z M58.5 288v-25.2h9v25.2z M72 288v-21h9v21z M85.5 288v-25.2h9v25.2z M99 288v-33.6h9v33.6z M112.5 288v-42h9v42z M126 288v-50.4h9v50.4z M139.5 288v-54.6h9v54.6z M153 288v-50.4h9v50.4z M166.5 288v-46.2h9v46.2z M180 288v-42h9v42z"/>
+          <rect x="10" y="301" width="187" height="54" rx="5" fill="none" stroke="#999"/>
+          <text x="16" y="314" font-weight="bold">Billing and payment history</text>
+          <text x="16" y="330">12/29</text>
+          <text x="110" y="330" text-anchor="end">1,150.00</text>
+          <text x="188" y="330" text-anchor="end">1,150.00</text>
+          <text x="16" y="345">11/29</text>
+          <text x="110" y="345" text-anchor="end">1,300.00</text>
+          <text x="188" y="345" text-anchor="end">1,300.00</text>
+          <rect x="10" y="362" width="187" height="66" rx="5" fill="none" stroke="#999"/>
+          <text x="16" y="375" font-weight="bold">Message board</text>
+          <path stroke="#bbb" stroke-width="3" d="M16 388h116M16 399h108M16 410h116M16 421h80"/>
+          <rect x="146" y="376" width="45" height="46" fill="#000"/><text x="168.5" y="402.1" font-size="9" text-anchor="middle" fill="#fff">QR code</text>
+          <!-- Right: the calculation -->
+          <rect x="203" y="149" width="189" height="279" rx="5" fill="none" stroke="#999"/>
+          <text x="209" y="162" font-weight="bold">Bill calculation</text>
+          <text x="300" y="177" text-anchor="end">Units</text>
+          <text x="338" y="177" text-anchor="end">Rate</text>
+          <text x="387" y="177" text-anchor="end">Amount</text>
+          <text x="209" y="194">Fixed charges</text><text x="300" y="194" text-anchor="end">1</text><text x="338" y="194" text-anchor="end">100.00</text><text x="387" y="194" text-anchor="end">100.00</text>
+          <text x="209" y="212">Variable charges</text><text x="300" y="212" text-anchor="end">100</text><text x="338" y="212" text-anchor="end">10.00</text><text x="387" y="212" text-anchor="end">1,000.00</text>
+          <rect x="206" y="218" width="183" height="16" fill="#e6e6e6"/>
+          <text x="209" y="230" font-weight="bold">Electricity charges</text><text x="387" y="230" font-weight="bold" text-anchor="end">1,100.00</text>
+          <text x="209" y="248">Electricity duty</text><text x="387" y="248" text-anchor="end">10.00</text>
+          <text x="209" y="266">Sales tax</text><text x="387" y="266" text-anchor="end">100.00</text>
+          <rect x="206" y="272" width="183" height="16" fill="#e6e6e6"/>
+          <text x="209" y="284" font-weight="bold">Taxes and duties</text><text x="387" y="284" font-weight="bold" text-anchor="end">110.00</text>
+          <rect x="206" y="290" width="183" height="16" fill="#e6e6e6"/>
+          <text x="209" y="302" font-weight="bold">Charges for the month</text><text x="387" y="302" font-weight="bold" text-anchor="end">1,210.00</text>
+          <text x="209" y="320">Previous dues</text><text x="387" y="320" text-anchor="end">0.00</text>
+          <rect x="206" y="326" width="183" height="16" fill="#e6e6e6"/>
+          <text x="209" y="338" font-weight="bold">Payable by due date</text><text x="387" y="338" font-weight="bold" text-anchor="end">1,210.00</text>
+          <text x="209" y="356">Late payment 5%</text><text x="387" y="356" text-anchor="end">55.00</text>
+          <text x="209" y="374">Late payment 10%</text><text x="387" y="374" text-anchor="end">110.00</text>
+          <text x="209" y="392">Payable with 5%</text><text x="387" y="392" text-anchor="end">1,265.00</text>
+          <text x="209" y="410">Payable with 10%</text><text x="387" y="410" text-anchor="end">1,320.00</text>
+          </g>
         </svg>
         <figcaption>Made-up example. The black boxes cover what is personal; the numbers stay visible.</figcaption>
       </figure>
@@ -565,6 +639,7 @@ Phone: [your phone number]</textarea>
         <li>Phone: 118 or (021) 99000. WhatsApp: 0348-0000118</li>
         <li>Your Customer Care Centre: see the top of the back page of your bill</li>
       </ul>
+      <p>Don't wait: the back of the bill (line 5) names a limit of 14 days for corrections.</p>
       <p>If K-Electric does not solve it, the back of the bill names these offices:</p>
       <ul>
         <li>NEPRA Regional Office: Office 706, 7th floor, Balad Trade Centre, Bahadurabad, Karachi. App: NEPRA Asaan Approach</li>
