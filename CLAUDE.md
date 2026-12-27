@@ -90,7 +90,11 @@ F5 (the message to K-Electric, ADR-023) is merged (PR #8) and live as 0.8.0 (27 
 send it" in step 4. No frozen file changed. Tests: test_complaint.py (with the grounding test), test_api_complaint.py,
 test_page_f5.py; a script drove headless Chrome at 375 and 1280 px. Live checks 33-39 in docs/DEPLOY.md are not yet run:
 Amy runs them on 0.9.0, together with the new look.
-Next, in this order (changed 26 Dec 2026): a new look (style only), the final test with more real
+The new look (design B, top bar, ADR-024) is built on branch feat/new-look as 0.9.0 (28 Dec 2026), not merged: only index.html (CSS,
+header, bar, wrapper elements, two sentences, new example drawing) and APP_VERSION changed. The page's script is
+unchanged; test_page_look.py compares its SHA-256, so a change of the script on purpose needs the new value there.
+Scripts drove headless Chrome at 8 sizes. Live checks 40-46 in docs/DEPLOY.md are not yet run.
+Next, in this order (changed 26 Dec 2026): merge the new look and run live checks 33-46, the final test with more real
 bills, then README, screenshots, Playwright tests and demo.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.

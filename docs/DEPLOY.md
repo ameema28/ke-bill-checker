@@ -110,7 +110,7 @@ Make the test files in a folder outside the repository. Use synthetic bills only
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.8.0"}` (0.3.0 before F2, 0.4.0 before F3, 0.5.0 before F4, 0.6.0 before F6, 0.7.0 before F5); the `x-vercel-id` header mentions `sin1` |
+| 1 | `curl.exe -i https://<URL>/health` | 200 `{"status":"ok","version":"0.9.0"}` (0.3.0 before F2, 0.4.0 before F3, 0.5.0 before F4, 0.6.0 before F6, 0.7.0 before F5, 0.8.0 before the new look); the `x-vercel-id` header mentions `sin1` |
 | 2 | Open `https://<URL>/` in a browser | banner, privacy note (the F2 text from `docs/LEGAL_TEXT.md` since 0.4.0), "up to 4 MB" |
 | 3 | `curl.exe -F "file=@dev-01.jpg" https://<URL>/api/v1/bills/upload` (from `tools/make_bill_images.py`) | 200, `"accepted":true` |
 | 4 | A `.txt` file renamed to `.jpg` | 415 `unsupported_type` |
@@ -325,6 +325,37 @@ Before the merge, the page was run by a script in headless Chrome, 375 px wide w
 against the app on this PC with the fake AI (no key, no database, not the live link): 56 of 56 checks passed at each width
 on 27 Dec 2026. A typed name, account number and phone number were in none of the recorded requests, and the clipboard was the
 same as the box. That is not a real phone and not the live link.
+
+### The new look (from 0.9.0)
+
+Only the page and the version change: no new variable, no migration, no key, no new route. Use synthetic bills only. Checks 41,
+42 and 44 can use the same reads as checks 34 to 38.
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 40 | `/health`, then open the page | version `0.9.0`; the coloured bar with the 4 steps is at the top | not yet run |
+| 41 | Laptop, window as large as the screen: go through all 4 steps with `dev-09.png`, then **Back** and **Fix a number** | two columns; in step 2 the photo on the left and the buttons on the right; the bar marks the right step each time, with a tick on the steps before it; no sideways scroll | not yet run |
+| 42 | Laptop, step 2: scroll a little, draw a box over one detail, read the bill | step 3 shows the black box exactly where it was drawn | not yet run |
+| 43 | Real phone: all 4 steps with **Take a photo** | one column; the example in step 1 is easy to understand; the hint "To take a photo, open this page on your phone" is not there; drawing and scrolling work as before | not yet run |
+| 44 | The two colours: the results of `dev-01.png` and `dev-09.png` | `dev-01`: green, "We found nothing to question."; `dev-09`: orange, "1 thing to look at." | not yet run |
+| 45 | A PDF of a synthetic bill | step 2 in one column with the note that a PDF can't be covered; step 3: "Compare with your PDF." | not yet run |
+| 46 | If there is an iPhone: checks 41 (one column) and 42 in Safari | the bar marks the step; the black box is in the right place | not yet run |
+
+Before the merge, on 28 Dec 2026, scripts ran the page in headless Chrome against the app on this PC with the fake AI (no key, no
+database, not the live link):
+
+- Layout: 28 screens at 8 sizes from 320 to 1920 px, 2,300 of 2,300 checks (sideways scroll, overlaps, the marked step, 44 px,
+  contrast, length of the lines).
+- Black boxes: 6 drawings with mouse and finger, tall and wide photos, page scrolled. In the picture that arrived at the server
+  the black was at most 1 pixel away from the drawn place.
+- F6 flows: 59 of 59 at 375 px with touch, 61 of 61 at 1366 px with a mouse. F5 flows: 56 of 56 at 375 and at 1280 px.
+- A browser without `:has()` was only imitated, by breaking these rules in a copy of the page.
+
+One correction to earlier tests: the scripts used to compare the width of the page with `innerWidth`. On an emulated phone that
+grows with the content, so the check could not fail. It now compares with the real width of the screen, and a page broken
+on purpose (a box 400 px wide) is found.
+
+That is not a real phone, not an iPhone and not the live link.
 
 ### Vercel firewall rule: at most 10 reads per connection in 10 minutes — done by Amy: 26 Dec 2026
 
