@@ -7,7 +7,12 @@ from dataclasses import dataclass
 
 from app.core.errors import error_response
 # The paths live in paths.py; other modules may also import them from here.
-from app.core.paths import CHECK_PATH, EXTRACT_PATH, UPLOAD_PATH
+from app.core.paths import (  # noqa: F401 (some are re-exported for callers)
+    CHECK_PATH,
+    CORRECTED_BILL_PATHS,
+    EXTRACT_PATH,
+    UPLOAD_PATH,
+)
 
 # Content-Length counts the whole request: the file plus the multipart
 # boundaries and part headers around it. This is the room left for those.
@@ -60,14 +65,16 @@ def size_rules(max_upload_bytes: int) -> dict[str, SizeRule]:
         too_large_message=too_large_message(max_upload_bytes),
         length_required_message="The upload must state its size (Content-Length).",
     )
-    # The check request carries no file, so its sentences do not mention one.
+    # These requests carry no file, so their sentences do not mention one.
     corrected_bill = SizeRule(
         max_request_bytes=CHECK_MAX_BYTES,
         too_large_code="request_too_large",
         too_large_message=f"The request is too large. The limit is {CHECK_MAX_BYTES // 1024} KB.",
         length_required_message="The request must state its size (Content-Length).",
     )
-    return {UPLOAD_PATH: bill_file, EXTRACT_PATH: bill_file, CHECK_PATH: corrected_bill}
+    rules = {UPLOAD_PATH: bill_file, EXTRACT_PATH: bill_file}
+    rules.update({path: corrected_bill for path in CORRECTED_BILL_PATHS})
+    return rules
 
 
 class RequestSizeLimitMiddleware:

@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.core.paths import CHECK_PATH, FILE_PATHS
+from app.core.paths import CORRECTED_BILL_PATHS, FILE_PATHS
 from app.models.api import FIELD_WORDS, ErrorBody, ErrorDetail
 
 
@@ -72,7 +72,7 @@ def describe_location(location: tuple) -> str:
 
 
 def check_request_message(errors: list[dict]) -> str:
-    """The 422 sentence for POST /check, about the first problem found.
+    """The 422 sentence for POST /check and /complaint, about the first problem found.
 
     Uses only each error's type and location, never its input or message,
     which repeat the value that was sent.
@@ -117,9 +117,9 @@ async def handle_validation_error(
 ) -> JSONResponse:
     # The details in `error` repeat what the caller sent, so we never pass
     # them on. The sentence depends on the route: the bill routes expect a
-    # file, /check expects JSON fields.
+    # file, /check and /complaint expect JSON fields.
     path = request.url.path
-    if path == CHECK_PATH:
+    if path in CORRECTED_BILL_PATHS:
         message = check_request_message(error.errors())
     elif path in FILE_PATHS:
         message = "The request is missing something. Send the bill in a form field named 'file'."

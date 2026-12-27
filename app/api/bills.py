@@ -5,9 +5,11 @@ POST /api/v1/bills/extract (F2): the same checks, then the AI reads the bill.
 POST /api/v1/bills/check   (F3, F4): the corrected figures as JSON -> report
                                  or refusal. No AI, no database; rates from
                                  the tariff file loaded at start-up.
+POST /api/v1/bills/complaint (F5): the same figures -> a message to K-Electric
+                                 about the flagged checks. No AI, no database.
 
 The routes stay thin: the rules live in app/services (upload.py,
-extraction.py, checks.py).
+extraction.py, checks.py, complaint.py).
 """
 import asyncio
 from typing import Annotated
@@ -15,17 +17,21 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, UploadFile
 
 from app.core.errors import AppError, unsafe_number_message
-from app.core.paths import CHECK_PATH, EXTRACT_PATH, UPLOAD_PATH
+from app.core.paths import CHECK_PATH, COMPLAINT_PATH, EXTRACT_PATH, UPLOAD_PATH
 from app.models.api import (
     BillRead,
+    CheckRefusal,
     CheckReply,
+    CheckReport,
     CheckRequest,
+    ComplaintReply,
     ErrorBody,
     UploadAccepted,
     find_unsafe_number,
 )
 from app.services import upload
 from app.services.checks import find_refusal, run_checks
+from app.services.complaint import write_draft
 from app.services.extraction import build_providers, extract
 from app.services.providers.base import Provider
 from app.services.tariff import TariffBook
@@ -93,6 +99,31 @@ async def read_checked_file(request: Request, file: UploadFile) -> tuple[bytes, 
     return data, file_type
 
 
+def refuse_or_check(corrected: CheckRequest, tariffs: TariffBook) -> CheckReport | CheckRefusal:
+    """The steps that /check and /complaint share, so both see the same result.
+
+    Order: unsafe numbers (422), refusal, a KE bill without figures (422),
+    then the checks. Raises AppError for the two 422 cases.
+    Examples: dev-09 -> a report with R1 "warn"; a time-of-use bill -> a
+    refusal with reason "tou".
+    """
+    unsafe_at = find_unsafe_number(corrected)
+    if unsafe_at is not None:
+        raise AppError("invalid_request", unsafe_number_message(unsafe_at), 422)
+
+    refusal = find_refusal(corrected.document_type, corrected.bill)
+    if refusal is not None:
+        return refusal
+
+    if corrected.bill is None:
+        raise AppError(
+            "invalid_request",
+            "Bill is missing. A K-Electric bill needs its figures to be checked.",
+            422,
+        )
+    return run_checks(corrected.bill, tariffs)
+
+
 # --- routes ---
 
 
@@ -147,21 +178,23 @@ def check_bill(
     corrections. Nothing is stored, so "check again" just sends them again.
     A plain def (not async): the checks are quick CPU work, and FastAPI runs
     a plain def in a worker thread.
-    Order: unsafe numbers (422), refusal (200 "refused"), a KE bill without
-    figures (422), then the checks (200 "report").
+    Order of the steps: see refuse_or_check.
     """
-    unsafe_at = find_unsafe_number(corrected)
-    if unsafe_at is not None:
-        raise AppError("invalid_request", unsafe_number_message(unsafe_at), 422)
+    return refuse_or_check(corrected, tariffs)
 
-    refusal = find_refusal(corrected.document_type, corrected.bill)
-    if refusal is not None:
-        return refusal
 
-    if corrected.bill is None:
-        raise AppError(
-            "invalid_request",
-            "Bill is missing. A K-Electric bill needs its figures to be checked.",
-            422,
-        )
-    return run_checks(corrected.bill, tariffs)
+@router.post(COMPLAINT_PATH, response_model=ComplaintReply, responses=CHECK_ERROR_RESPONSES)
+def write_complaint(
+    corrected: CheckRequest,
+    tariffs: Annotated[TariffBook, Depends(get_tariffs)],
+) -> ComplaintReply:
+    """Write a message to K-Electric about the flagged checks (F5, ADR-023).
+
+    The caller sends the figures, never a list of findings: the checks run
+    again here, so the message can only hold what they really flagged.
+    Replies: "draft", "nothing_flagged" or "refused". Nothing is stored.
+    """
+    checked = refuse_or_check(corrected, tariffs)
+    if isinstance(checked, CheckRefusal):
+        return checked
+    return write_draft(corrected.bill, checked)
