@@ -43,7 +43,8 @@ class Settings(BaseSettings):
     # 0.6.0 = official rate checks R1, R2 and expected vs charged (F4).
     # 0.7.0 = the page in 4 steps, personal details covered in the browser (F6).
     # 0.8.0 = a ready message to K-Electric from the flagged checks, and a general one (F5).
-    APP_VERSION: str = "0.8.0"
+    # 0.9.0 = the new look: a bar with the 4 steps, two columns on a laptop, a coloured result (style only).
+    APP_VERSION: str = "0.9.0"
     # 4 MB (4 * 1024 * 1024). Vercel refuses request bodies over 4.5 MB with its
     # own reply before our code runs; 4 MB + 64 KB multipart room stays below
     # that, so users get our clear message instead (ADR-017).
