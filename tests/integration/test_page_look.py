@@ -75,7 +75,9 @@ def test_the_look_did_not_change_the_script():
 
 def test_the_bar_has_four_items_and_is_only_decoration(html):  # noqa: F811
     header = html.split('<header class="top">', 1)[1].split("</header>", 1)[0]
-    assert "<h1>KE Bill Checker</h1>" in header and '<p class="banner">Unofficial' in header
+    assert "<h1>KE Bill Checker</h1>" in header
+    assert ('<p class="banner">Unofficial — not affiliated with K-Electric. '
+            'Information only, not financial or legal advice.</p>') in header
     bar = header.split('<ol class="progress" aria-hidden="true">', 1)[1].split("</ol>", 1)[0]
     assert re.findall(r"<li>([^<]+)</li>", bar) == [
         "Add your bill", "Cover details", "Confirm numbers", "Your result"]
