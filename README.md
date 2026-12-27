@@ -24,7 +24,7 @@ Photo or PDF of a bill → you cover your personal details → AI reads the numb
 | F3 | Correction form, arithmetic checks, polite refusals | live (25 Dec 2026, version 0.5.0) |
 | F4 | Official rate checks, expected vs charged, report | live (26 Dec 2026, version 0.6.0) |
 | F6 | The page in 4 steps, personal details covered in the browser | live (26 Dec 2026, version 0.7.0) |
-| F5 | A ready message to K-Electric about the flagged items, and a general one | built (27 Dec 2026, version 0.8.0), not live yet |
+| F5 | A ready message to K-Electric about the flagged items, and a general one | live (27 Dec 2026, version 0.8.0) |
 
 ## What works today
 

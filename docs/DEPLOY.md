@@ -308,9 +308,12 @@ F5 needs no new variable, no migration and no key. It adds one route, `POST /api
 call and writes no row to the request log. Checks 34, 35 and 37 can use the same read, so all of them together need about
 three paid reads. Use synthetic bills only, and a made-up name and account number.
 
+F5 was merged with PR #8 and is live as 0.8.0. Amy runs checks 33 to 39 on 0.9.0, together with the new look, so check 33
+expects 0.9.0.
+
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 33 | `/health` after the merge | version `0.8.0` | not yet run |
+| 33 | `/health` | version `0.9.0` (see below) | not yet run |
 | 34 | Read `dev-09.png`, press **Yes, show my result**, then **Write my message** without the tick, then with it | without the tick: a message and no request; with it: one point about Rs 36.46 and Rs 33.10, "Rs 840.00 less", month October 2026 | not yet run |
 | 35 | Browser developer tools, tab **Network**, open. Type a made-up name and account number into both messages, copy both and paste them into a text editor | the pasted text equals the box; "Copied. Don't forget the words in [brackets]." while words are left, then "Copied."; no request holds the typed name or number | not yet run |
 | 36 | Read `dev-01.png` and show the result | "We found nothing to question."; no "Ask K-Electric about it"; "My problem is something else" is there, and opening it shows "Where to send it" and sends no request | not yet run |
