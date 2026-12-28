@@ -62,8 +62,8 @@ both behind one `extract_bill()` function (F2); cost logged per call; daily cap.
   questions at the end of every task.
 
 ## Current status (28 Dec 2026)
-F1 to F4 and F6 are merged and live on Vercel (https://ke-bill-checker.vercel.app, version 0.7.0,
-PR #6). M2 is done: POST /api/v1/bills/extract (Gemini, Claude fallback), request_log
+F1 to F6, the evaluation and the new look are merged and live on Vercel (https://ke-bill-checker.vercel.app,
+version 0.9.0, PR #9). M2 is done: POST /api/v1/bills/extract (Gemini, Claude fallback), request_log
 on Neon (migration 0002) with the daily cap and per-minute limit, page with the F2 privacy text and
 read-only tables. Live checks 10-16 passed (docs/DEPLOY.md section 5; dev-01 read 99 of 99 scored
 fields, one read, not an accuracy figure); 7-9 from M1 are still unmeasured. Postgres tests in
@@ -88,14 +88,17 @@ sends photos as a new JPEG, which is not part of the dev and held-out results.
 2 empty LPS boxes were filled in by hand.
 F5 (the message to K-Electric, ADR-023) is merged (PR #8) and live as 0.8.0 (27 Dec 2026): POST /api/v1/bills/complaint, app/services/complaint.py (fixed template, no AI), two message blocks and "Where to
 send it" in step 4. No frozen file changed. Tests: test_complaint.py (with the grounding test), test_api_complaint.py,
-test_page_f5.py; a script drove headless Chrome at 375 and 1280 px. Live checks 33-39 in docs/DEPLOY.md are not yet run:
-Amy runs them on 0.9.0, together with the new look.
-The new look (design B, top bar, ADR-024) is built on branch feat/new-look as 0.9.0 (28 Dec 2026), not merged: only index.html (CSS,
+test_page_f5.py; a script drove headless Chrome at 375 and 1280 px. Live checks 33-39 passed on
+28 Dec 2026 on 0.9.0 (docs/DEPLOY.md), 38 on one Android phone.
+The new look (design B, top bar, ADR-024) is merged (PR #9) and live as 0.9.0 (28 Dec 2026): only index.html (CSS,
 header, bar, wrapper elements, two sentences, new example drawing) and APP_VERSION changed. The page's script is
 unchanged; test_page_look.py compares its SHA-256, so a change of the script on purpose needs the new value there.
-Scripts drove headless Chrome at 8 sizes. Live checks 40-46 in docs/DEPLOY.md are not yet run.
-Next, in this order (changed 26 Dec 2026): merge the new look and run live checks 33-46, the final test with more real
-bills, then README, screenshots, Playwright tests and demo.
+Scripts drove headless Chrome at 8 sizes. Live checks 40-45 passed on 28 Dec 2026, 43 on one Android phone;
+46 (iPhone) was not run, no iPhone tested.
+README.md is now the short version, with 5 pictures in docs/images/. docs/HOW_IT_WORKS.md holds the technical details:
+new technical text goes there. tests/unit/test_readme.py checks the links, the privacy heading and placeholders.
+Next, in this order (changed 28 Dec 2026): the video link in the README, more real bills (3 and 4 have no result yet),
+then submission.
 Alembic from the laptop runs in a Linux container (docs/DEPLOY.md section 6), which avoids the
 blocked psycopg DLL.
 Private notes (plans, viva and learning notes) are in notes/, which is git-ignored; history
