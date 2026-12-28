@@ -23,7 +23,7 @@ All pictures show a made-up bill.
 |---|---|
 | ![Step 1: choose a photo of the bill](docs/images/1-add.png) | ![Step 2: black boxes over personal details](docs/images/2-cover.png) |
 
-| 3. Compare a few numbers | 4. Your result |
+| 3. Confirm a few numbers | 4. Your result |
 |---|---|
 | ![Step 3: the covered photo next to five key numbers](docs/images/3-compare.png) | ![Step 4: one thing to look at](docs/images/4-result.png) |
 
@@ -93,7 +93,7 @@ docker run --rm -p 7860:7860 --env-file .env ke-bill-checker
 ## Evaluation
 
 I made 30 test bills with made-up numbers and wrote down the right answer for each one **before** measuring. 15 were for
-development, and 15 were held out and read only once, at a fixed version. Nobody corrected the AI's reading in these tests.
+development, and 15 were held out and read only once, at a fixed version (git tag `eval-v1`). Nobody corrected the AI's reading in these tests.
 
 ### The 15 development bills
 
@@ -170,6 +170,7 @@ The full list is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 - The picture goes to an AI service (Google Gemini, or Anthropic Claude as the fallback). Anything you did not cover is visible to it.
 - The numbers you confirm are sent to our server for the checks. They are not saved.
 - We never save your bill or its numbers. We keep a small technical log: time, AI service, duration, cost, success or failure.
+- Vercel, the hosting service, keeps its own request logs (such as IP address, page and time). I can't switch those off.
 - What you type into the message stays in your browser. The app never sends anything for you.
 - Please don't upload someone else's bill without their permission.
 
