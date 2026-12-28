@@ -308,18 +308,18 @@ F5 needs no new variable, no migration and no key. It adds one route, `POST /api
 call and writes no row to the request log. Checks 34, 35 and 37 can use the same read, so all of them together need about
 three paid reads. Use synthetic bills only, and a made-up name and account number.
 
-F5 was merged with PR #8 and is live as 0.8.0. Amy runs checks 33 to 39 on 0.9.0, together with the new look, so check 33
-expects 0.9.0.
+F5 was merged with PR #8 and went live as 0.8.0. Amy ran checks 33 to 39 on 0.9.0, together with the new look, so check 33
+expects 0.9.0. Live link, synthetic bills only; a laptop with Chrome, unless the row names a phone.
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 33 | `/health` | version `0.9.0` (see below) | not yet run |
-| 34 | Read `dev-09.png`, press **Yes, show my result**, then **Write my message** without the tick, then with it | without the tick: a message and no request; with it: one point about Rs 36.46 and Rs 33.10, "Rs 840.00 less", month October 2026 | not yet run |
-| 35 | Browser developer tools, tab **Network**, open. Type a made-up name and account number into both messages, copy both and paste them into a text editor | the pasted text equals the box; "Copied. Don't forget the words in [brackets]." while words are left, then "Copied."; no request holds the typed name or number | not yet run |
-| 36 | Read `dev-01.png` and show the result | "We found nothing to question."; no "Ask K-Electric about it"; "My problem is something else" is there, and opening it shows "Where to send it" and sends no request | not yet run |
-| 37 | From check 35 press **Fix a number**, change the bill month, show the result again. Then **Check another bill** and read `dev-01.png` | after the change: the first message is gone, your own text in the second is still there; after **Check another bill**: the second message has its first text again | not yet run |
-| 38 | On a real phone: checks 34 and 35, then paste the message into an e-mail or WhatsApp to yourself | the message box is easy to read; copying works; line breaks are kept; no sideways scroll | not yet run |
-| 39 | Compare every line of "Where to send it" with K-Electric's Contact Us page and the back page of a bill | all details are the same | not yet run |
+| 33 | `/health` | version `0.9.0` (see below) | passed (28 Dec 2026) |
+| 34 | Read `dev-09.png`, press **Yes, show my result**, then **Write my message** without the tick, then with it | without the tick: a message and no request; with it: one point about Rs 36.46 and Rs 33.10, "Rs 840.00 less", month October 2026 | passed (28 Dec 2026) |
+| 35 | Browser developer tools, tab **Network**, open. Type a made-up name and account number into both messages, copy both and paste them into a text editor | the pasted text equals the box; "Copied. Don't forget the words in [brackets]." while words are left, then "Copied."; no request holds the typed name or number | passed (28 Dec 2026) |
+| 36 | Read `dev-01.png` and show the result | "We found nothing to question."; no "Ask K-Electric about it"; "My problem is something else" is there, and opening it shows "Where to send it" and sends no request | passed (28 Dec 2026) |
+| 37 | From check 35 press **Fix a number**, change the bill month, show the result again. Then **Check another bill** and read `dev-01.png` | after the change: the first message is gone, your own text in the second is still there; after **Check another bill**: the second message has its first text again | passed (28 Dec 2026) |
+| 38 | On a real phone: checks 34 and 35, then paste the message into an e-mail or WhatsApp to yourself | the message box is easy to read; copying works; line breaks are kept; no sideways scroll | passed (28 Dec 2026), on one Android phone |
+| 39 | Compare every line of "Where to send it" with K-Electric's Contact Us page and the back page of a bill | all details are the same | passed (28 Dec 2026) |
 
 Before the merge, the page was run by a script in headless Chrome, 375 px wide with touch and 1280 px wide with a mouse,
 against the app on this PC with the fake AI (no key, no database, not the live link): 56 of 56 checks passed at each width
@@ -331,15 +331,17 @@ same as the box. That is not a real phone and not the live link.
 Only the page and the version change: no new variable, no migration, no key, no new route. Use synthetic bills only. Checks 41,
 42 and 44 can use the same reads as checks 34 to 38.
 
+The new look was merged with PR #9. Amy ran these checks on the live link; a laptop with Chrome, unless the row names a phone.
+
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 40 | `/health`, then open the page | version `0.9.0`; the coloured bar with the 4 steps is at the top | not yet run |
-| 41 | Laptop, window as large as the screen: go through all 4 steps with `dev-09.png`, then **Back** and **Fix a number** | two columns; in step 2 the photo on the left and the buttons on the right; the bar marks the right step each time, with a tick on the steps before it; no sideways scroll | not yet run |
-| 42 | Laptop, step 2: scroll a little, draw a box over one detail, read the bill | step 3 shows the black box exactly where it was drawn | not yet run |
-| 43 | Real phone: all 4 steps with **Take a photo** | one column; the example in step 1 is easy to understand; the hint "To take a photo, open this page on your phone" is not there; drawing and scrolling work as before | not yet run |
-| 44 | The two colours: the results of `dev-01.png` and `dev-09.png` | `dev-01`: green, "We found nothing to question."; `dev-09`: orange, "1 thing to look at." | not yet run |
-| 45 | A PDF of a synthetic bill | step 2 in one column with the note that a PDF can't be covered; step 3: "Compare with your PDF." | not yet run |
-| 46 | If there is an iPhone: checks 41 (one column) and 42 in Safari | the bar marks the step; the black box is in the right place | not yet run |
+| 40 | `/health`, then open the page | version `0.9.0`; the coloured bar with the 4 steps is at the top | passed (28 Dec 2026) |
+| 41 | Laptop, window as large as the screen: go through all 4 steps with `dev-09.png`, then **Back** and **Fix a number** | two columns; in step 2 the photo on the left and the buttons on the right; the bar marks the right step each time, with a tick on the steps before it; no sideways scroll | passed (28 Dec 2026) |
+| 42 | Laptop, step 2: scroll a little, draw a box over one detail, read the bill | step 3 shows the black box exactly where it was drawn | passed (28 Dec 2026) |
+| 43 | Real phone: all 4 steps with **Take a photo** | one column; the example in step 1 is easy to understand; the hint "To take a photo, open this page on your phone" is not there; drawing and scrolling work as before | passed (28 Dec 2026), on one Android phone. The photo was taken of `dev-09` on a laptop screen; the message was the same as on the laptop |
+| 44 | The two colours: the results of `dev-01.png` and `dev-09.png` | `dev-01`: green, "We found nothing to question."; `dev-09`: orange, "1 thing to look at." | passed (28 Dec 2026) |
+| 45 | A PDF of a synthetic bill | step 2 in one column with the note that a PDF can't be covered; step 3: "Compare with your PDF." | passed (28 Dec 2026) |
+| 46 | If there is an iPhone: checks 41 (one column) and 42 in Safari | the bar marks the step; the black box is in the right place | not run (no iPhone tested) |
 
 Before the merge, on 28 Dec 2026, scripts ran the page in headless Chrome against the app on this PC with the fake AI (no key, no
 database, not the live link):
