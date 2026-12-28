@@ -1,4 +1,4 @@
-# Privacy note + disclaimer (exact text used in the app and README)
+# Privacy note + disclaimer (exact text used in the app and in HOW_IT_WORKS.md)
 
 ## Short banner (every page)
 Unofficial — not affiliated with K-Electric. Information only, not financial or legal advice.
