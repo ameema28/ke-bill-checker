@@ -5,6 +5,7 @@
 Unofficial — not affiliated with K-Electric. Information only, not financial or legal advice.
 
 - **Live app:** https://ke-bill-checker.vercel.app (the first visit after a quiet time can be slow)
+- **Video (3-5 minutes):** https://youtu.be/x0ix8rTCEag
 - **Tests:** [![CI](https://github.com/ameema28/ke-bill-checker/actions/workflows/ci.yml/badge.svg)](https://github.com/ameema28/ke-bill-checker/actions/workflows/ci.yml)
 
 ## The problem, and who it helps
